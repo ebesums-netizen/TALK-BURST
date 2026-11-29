@@ -216,6 +216,9 @@
         /* 性格バランス */
         .sub { font-size: 0.75rem; color: var(--text-sub); }
         #my-title, #my-class-name { word-break: keep-all; overflow-wrap: anywhere; }   /* 称号・職種名は、スペースや「・」の位置で改行する */
+        .gating .screen.active:not(#screen-login) { display: none !important; }   /* ログインが必要なとき、確認が済むまでアプリを見せない */
+        .field-in { width: 100%; padding: 12px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid #44445c; background: #1c1c2a; color: #fff; font-size: 16px; box-sizing: border-box; }
+        .lg-label { font-size: 0.85rem; color: #b8b8d0; }
         .disclaimer { font-size: 0.7rem; color: #7b7b92; line-height: 1.5; margin: 18px 4px 0; }
         #screen-quiz.active ~ .disclaimer, #screen-scene.active ~ .disclaimer { display: none; }
         /* 相性ランキング */
@@ -251,6 +254,8 @@
             h1 { margin-bottom: 12px; }
         }
     </style>
+    <script src="config.js"></script>
+    <script>try { if (typeof REQUIRE_LOGIN !== "undefined" && REQUIRE_LOGIN) document.documentElement.classList.add("gating"); } catch (e) {}</script>
 </head>
 <body>
 <button id="snd-btn" type="button" onclick="SFX.toggle()" aria-label="サウンドのオン・オフ" title="サウンド">🔊</button>
@@ -284,6 +289,8 @@
         <button class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
         <button class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
+        <p id="login-line" class="note" style="display:none; text-align:center; margin:10px 0 0;"></p>
+        <button id="btn-login" class="btn-secondary" style="display:none" onclick="showLogin()">🔑 ログイン</button>
     </div>
 
     <!-- 今日の庭 -->
@@ -300,6 +307,20 @@
         <p class="note">毎日の2択で、気分や日によって揺れます。診断ではなく、傾向として見てください。</p>
         <button id="garden-go" onclick="openGarden()">🌱 今日の場面に答える</button>
         <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
+    </div>
+
+    <!-- ログイン（テスト用ID。GASの users シートで管理） -->
+    <div id="screen-login" class="screen">
+        <h3>🔑 ログイン</h3>
+        <p id="login-note" class="note">テストプレイ用の ID とパスワードを入力してください。</p>
+        <label class="lg-label" for="lid">ID</label>
+        <input id="lid" class="field-in" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64">
+        <label class="lg-label" for="lpw">パスワード</label>
+        <input id="lpw" class="field-in" type="password" autocomplete="current-password" maxlength="200">
+        <div id="lmsg" role="alert" style="color:#ff7b7b; min-height:1.5em; margin-bottom:8px; font-size:0.9rem;"></div>
+        <button id="lgo" type="button">ログイン</button>
+        <button id="lguest" type="button" class="btn-secondary" style="display:none">ログインせずに使う</button>
+        <p class="note">同じ ID で使える端末の数には、上限があります。</p>
     </div>
 
     <!-- 図鑑 -->
@@ -467,7 +488,9 @@
     const AD_BONUS_MINUTES = 30;
     // ★広告モード: "off"＝広告なし（全シチュエーション開放・広告ボタン非表示） / "demo"＝デモ（confirm/alert） / "live"＝本番（showRewardedAd の中身を実サービスに差し替える）
     let ADS_MODE = "off";
-    const adsOn = () => ADS_MODE !== "off";
+    let loginUser = null;   // ログイン中のユーザー（ログイン中は広告なし）
+    function adFree() { return !!loginUser; }
+    const adsOn = () => ADS_MODE !== "off" && !adFree();
     const isSitLocked = (sit) => adsOn() && !!sit.locked && !unlockedSituations.has(sit.id);
 
     // 広告の呼び出しはここ1か所。kind: "unlock"（シチュエーション解放）／"potion"（ポーション延長）。視聴が完了したら true
@@ -1538,7 +1561,7 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-11-26c";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-11-27a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -2506,6 +2529,101 @@
         if (cmpPair) startCompatScene(cmpPair[0], cmpPair[1], currentLimit);
     }
 
+    // ---------- ログイン（テストプレイ用のID。GASの users シートで管理。config.js の REQUIRE_LOGIN で、必須にできる） ----------
+    const LOGIN_REQUIRED = (typeof REQUIRE_LOGIN !== "undefined") && !!REQUIRE_LOGIN;
+    const LOGIN_LINK = (typeof REQUIRE_LOGIN !== "undefined") || /[?&]login=1(&|$)/.test(location.search);   // config.js があるとき（テスト期間）だけ、メニューに「ログイン」を出す
+    const LS_TOK = "tb_tok", LS_DEV = "tb_dev";
+    let loginStart = null, loginOnceMsg = "";
+    const lsGet = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+    function devId() {   // この端末の識別子（ログインした端末の数を数えるために使う）
+        let d = lsGet(LS_DEV);
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(d)) {
+            try { d = "d" + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join(""); }
+            catch (e) { d = "d" + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+            lsSet(LS_DEV, d);
+        }
+        return d;
+    }
+    function devName() {   // 管理者が見分けられる端末名（例：iPhone Safari）
+        const u = navigator.userAgent || "";
+        const os = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Mac OS X/.test(u) ? "Mac" : "その他";
+        const br = /Edg\//.test(u) ? "Edge" : /Chrome|CriOS/.test(u) ? "Chrome" : /Firefox|FxiOS/.test(u) ? "Firefox" : /Safari/.test(u) ? "Safari" : "ブラウザ";
+        return os + " " + br;
+    }
+    async function loginApi(a, extra) {   // 通信できなかったときは { offline:true }
+        const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+        try {
+            const r = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(Object.assign({ a, t: lsGet(LS_TOK) }, extra || {})), signal: ctrl.signal });
+            const j = await r.json();
+            return (j && typeof j === "object") ? j : { err: "サーバーの応答を読み取れませんでした。" };
+        } catch (e) { return { offline: true }; } finally { clearTimeout(to); }
+    }
+    function tokenInfo() {   // トークンの中身（期限の確認用。署名の確認はサーバーが行う）
+        try { let p = lsGet(LS_TOK).split(".")[0].replace(/-/g, "+").replace(/_/g, "/"); p += "=".repeat((4 - p.length % 4) % 4); return JSON.parse(decodeURIComponent(escape(atob(p)))); } catch (e) { return null; }
+    }
+    async function loadUser() {   // 保存したトークンが今も有効か、サーバーに確認する
+        if (!lsGet(LS_TOK)) return false;
+        const m = await loginApi("me");
+        if (m.id) { loginUser = { id: String(m.id), exp: String(m.exp || ""), dev: m.dev || null }; return true; }
+        if (m.offline) {   // 通信できないときは、期限内のトークンがあれば、そのまま使えるようにする
+            const o = tokenInfo(); if (o && o.i && o.e > Date.now()) { loginUser = { id: String(o.i), exp: "", dev: null, offline: true }; return true; }
+            return false;
+        }
+        loginOnceMsg = String(m.err || "ログインし直してください。"); lsDel(LS_TOK); return false;
+    }
+    function renderLogin() {   // メニューの「ログイン中」の表示と、広告の有無の反映
+        const line = document.getElementById('login-line'), btn = document.getElementById('btn-login');
+        line.textContent = ""; line.style.display = "none"; btn.style.display = "none";
+        if (loginUser) {
+            line.appendChild(document.createTextNode(`🔑 ログイン中：${loginUser.id}${loginUser.exp ? `（〜${loginUser.exp}）` : ""}${loginUser.offline ? "（オフライン）" : ""}　`));
+            const a = document.createElement("a"); a.href = "#"; a.textContent = "ログアウト"; a.style.color = "#d97706";
+            a.onclick = ev => { ev.preventDefault(); logout(); }; line.appendChild(a); line.style.display = "";
+        } else if (LOGIN_LINK) btn.style.display = "";
+        try { initSituationOptions(); } catch (e) {}
+    }
+    function showLogin(msg) {
+        const cur = document.querySelector('.screen.active');
+        if (cur && cur.id !== "screen-login") loginStart = cur.id;
+        document.getElementById('lmsg').textContent = msg || loginOnceMsg || ""; loginOnceMsg = "";
+        document.getElementById('lpw').value = "";
+        document.getElementById('lguest').style.display = LOGIN_REQUIRED ? "none" : "";
+        document.getElementById('login-note').textContent = LOGIN_REQUIRED ? "テストプレイ用の ID とパスワードを入力してください。" : "ログインすると、広告なしで遊べます。";
+        showScreen('screen-login');
+        try { document.getElementById('lid').focus(); } catch (e) {}
+    }
+    function leaveLogin() {
+        document.documentElement.classList.remove("gating");
+        showScreen(loginStart && loginStart !== "screen-login" ? loginStart : "screen-menu"); loginStart = null;
+    }
+    async function doLogin() {
+        const id = document.getElementById('lid').value.trim(), pw = document.getElementById('lpw').value, msg = document.getElementById('lmsg'), go = document.getElementById('lgo');
+        if (!id || !pw) { msg.textContent = "ID とパスワードを入力してください。"; return; }
+        go.disabled = true; msg.textContent = "確認しています…";
+        try {
+            const r = await loginApi("login", { id, pw, dev: devId(), dn: devName() });
+            if (r.offline) { msg.textContent = "サーバーに接続できません。通信の状態を確認して、もう一度お試しください。"; return; }
+            if (r.err || !r.token) { msg.textContent = r.err || "ログインできませんでした。"; return; }
+            lsSet(LS_TOK, r.token);
+            if (!(await loadUser())) { msg.textContent = loginOnceMsg || "ログインできませんでした。"; loginOnceMsg = ""; return; }
+            document.getElementById('lpw').value = ""; msg.textContent = "";
+            renderLogin(); leaveLogin();
+        } finally { go.disabled = false; }
+    }
+    function logout() {
+        lsDel(LS_TOK); loginUser = null; renderLogin();
+        if (LOGIN_REQUIRED) { document.documentElement.classList.add("gating"); showLogin("ログアウトしました。"); } else showScreen('screen-menu');
+    }
+    async function loginBoot() {   // 起動時：必須なら、確認が済むまでアプリを見せない
+        if (!LOGIN_REQUIRED && !lsGet(LS_TOK)) { renderLogin(); return; }
+        if (await loadUser()) { document.documentElement.classList.remove("gating"); renderLogin(); return; }
+        if (LOGIN_REQUIRED) showLogin(); else renderLogin();
+    }
+    document.getElementById('lgo').onclick = doLogin;
+    document.getElementById('lguest').onclick = () => { document.getElementById('lmsg').textContent = ""; leaveLogin(); };
+    ['lid', 'lpw'].forEach(i => document.getElementById(i).addEventListener('keydown', ev => { if (ev.key === "Enter") doLogin(); }));
+
     // ?op=0 を付けるとオープニングを飛ばす（テスト・共有リンク用）。他の変数の宣言がすべて終わった、スクリプトの最後で行う
     renderFeatures();
     document.getElementById('app-version').textContent = "版 " + APP_VERSION;
@@ -2513,6 +2631,7 @@
     if (inviteFrom) renderInvite();
     // ?op=0、または有効な招待リンク（?a=）のときはオープニングを飛ばす
     if (/[?&]op=0(&|$)/.test(location.search) || inviteFrom) showScreen('screen-menu');
+    loginBoot();   // ログインの確認（config.js の REQUIRE_LOGIN が true なら、確認が済むまでアプリを見せない）
 </script>
 
 </body>
