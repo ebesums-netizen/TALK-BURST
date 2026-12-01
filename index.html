@@ -288,6 +288,7 @@
         <button id="btn-quick" onclick="startDiagnosis()">📜 職種診断を始める (全16問)</button>
         <button class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
+        <button id="btn-card" class="btn-secondary" onclick="showCard()" style="display:none">🪪 ギルドカード</button>
         <button class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
         <p id="login-line" class="note" style="display:none; text-align:center; margin:10px 0 0;"></p>
         <button id="btn-login" class="btn-secondary" style="display:none" onclick="showLogin()">🔑 ログイン</button>
@@ -321,6 +322,31 @@
         <button id="lgo" type="button">ログイン</button>
         <button id="lguest" type="button" class="btn-secondary" style="display:none">ログインせずに使う</button>
         <p class="note">同じ ID で使える端末の数には、上限があります。</p>
+    </div>
+
+    <!-- ギルドカード（図鑑・庭・称号・絆を1画面に集めたマイページ） -->
+    <div id="screen-card" class="screen">
+        <h3>🪪 ギルドカード</h3>
+        <div class="result-box" style="margin-top:0;">
+            <div style="display:flex; gap:12px; align-items:center;">
+                <div id="gc-hero" style="flex:0 0 96px; text-align:center;"></div>
+                <div style="flex:1; min-width:0;">
+                    <p id="gc-rank" style="font-weight:bold; font-size:1.1rem; margin:0 0 4px;"></p>
+                    <p id="gc-next" class="note" style="margin:0 0 6px;"></p>
+                    <p id="gc-top" style="margin:0; font-size:0.9rem;"></p>
+                </div>
+            </div>
+        </div>
+        <div id="gc-stats" style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:8px;"></div>
+        <p id="gc-frag" class="note" style="margin:8px 0 0;"></p>
+        <h3 style="margin-top:16px;">💞 絆の高いペア</h3>
+        <div id="gc-bonds"></div>
+        <h3 style="margin-top:16px;">🏅 称号</h3>
+        <div id="gc-titles" class="result-box" style="margin-top:0;"></div>
+        <button onclick="showScreen('screen-compat')">👥 相性を測る</button>
+        <button id="gc-garden" class="btn-secondary" onclick="openGarden()">🌱 今日の庭</button>
+        <button class="btn-secondary" onclick="showDex()">📖 図鑑・称号の一覧</button>
+        <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
     </div>
 
     <!-- 図鑑 -->
@@ -464,6 +490,15 @@
             <p id="res-mirror" class="note" style="display:none; color:#fbbf24;"></p>
             <p id="res-note" class="note"></p>
             <p id="res-newtitle" class="note"></p>
+        </div>
+
+        <div id="mission-box" class="result-box" style="display:none;">
+            <p style="font-weight:bold; margin:0 0 6px;">📜 会話お題</p>
+            <p id="ms-text" style="margin:0 0 8px; line-height:1.6;"></p>
+            <p id="ms-bond" class="note" style="margin:0 0 8px; white-space:pre-line;"></p>
+            <p id="ms-msg" class="note" style="margin:0 0 8px; color:#fbbf24; display:none;"></p>
+            <button id="ms-done" style="margin-top:0;" onclick="missionDone()">✅ やった！</button>
+            <button id="ms-next" class="btn-secondary" onclick="missionNext()">🔄 別のお題</button>
         </div>
 
         <div class="ad-banner">
@@ -776,7 +811,7 @@
         function trackFor(id) {
             if (id === "screen-quiz" || id === "screen-scene" || id === "screen-profile") return "quiz";
             if (id === "screen-opening") return openingOn ? "opening" : null;   // 最初のタッチで音が解禁されてから流す
-            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden") return "menu";
+            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card") return "menu";
             if (id === "screen-compat" || id === "screen-rank") return "compat";
             if (id === "screen-result") return "verdict";
             if (id === "screen-my-result") return resultOk ? resultKey : null;
@@ -915,7 +950,8 @@
             seen[id] = 1; scenes.push({ id, axis: g, pos, text, cp, cn, tag, emoji: cleanText(r.scene_emoji, 4) || "🗝️" });
         });
         if (Array.isArray(d.missions)) d.missions.forEach(r => {
-            const cls = String(r.pair_class || "").trim(), id = cleanText(r.mission_id, 10), text = cleanText(r.text, 60), xp = Math.round(+r.xp || 1);
+            let cls = String(r.pair_class == null ? "" : r.pair_class).trim(); if (typeof r.pair_class === "number" && /^\d{1,4}$/.test(cls)) cls = ("0000" + cls).slice(-4);   // シートが「0011」を数字の11にしてしまっても読めるようにする（数値のときだけ。文字列の「01」などは不正のまま）
+            const id = cleanText(r.mission_id, 10), text = cleanText(r.text, 60), xp = Math.round(+r.xp || 1);
             if (/^[01]{4}$/.test(cls) && id && text) missions.push({ id, cls, text, xp: Math.max(1, Math.min(3, xp)) });
         });
         if (Array.isArray(d.config)) d.config.forEach(r => {   // シート Config: key（機能名）／value（TRUE・FALSE）
@@ -1561,7 +1597,7 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-11-27a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-01a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -1579,7 +1615,10 @@
         HERO_HEAD_SCALE: 1.25,   // キャラクター新デザイン（hero2）：頭の大きさ（1＝元のまま。大きいほど、丸いチビ体型）
         HERO_RES: 2,             // 同：ドットの細かさ（1＝元と同じ。2にすると、曲線がなめらかになる）
         GARDEN_SCENERY_DAYS: [7, 30, 100],   // 庭の景色が増える、記録した日数
-        BOND_LEVELS: [0, 3, 8, 15, 25]   // 絆レベル1〜5に必要なポイント
+        BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
+        GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [2, "ブロンズ冒険者", "🥉"], [4, "シルバー冒険者", "🥈"], [7, "ゴールド冒険者", "🥇"], [10, "プラチナ冒険者", "💎"], [13, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（得た称号の数がこの数以上で、そのランク）
+        CARD_BOND_ROWS: 5,   // ギルドカード：絆の高いペアを何組まで出すか
+        BOND_NAMES: ["顔見知り", "酒場仲間", "パーティ仲間", "背中を預ける相棒", "魂の盟友"]   // 絆レベル1〜5の呼び名
     };
     const STATE_KEY = "tb_state_v2", DEX_KEY = "tb_dex_v1", ALL_TYPES = Object.keys(DEFAULT_CHARACTERS);
     const FLIP = { E: "I", I: "E", S: "N", N: "S", T: "F", F: "T", J: "P", P: "J" };
@@ -1766,6 +1805,156 @@
         el.textContent = mv ? `🪞 鏡像ペアの合体技《${mv[3]}》：${mv[2]}` : '';
         noteNewTitles('res-newtitle');
     }
+    // ---------- 会話お題・絆（FEATURES.mission。記録は tb_state_v2 の bond） ----------
+    // ペアの型＝4軸（E/I・N/S・T/F・J/P）ごとの「同じ(1)／違う(0)」を4桁で表す。0000＝鏡像、1111＝同じタイプ。
+    // お題はシートの Missions が優先。その型の行がシートになければ、内蔵のお題を使う（列: pair_class・mission_id・text・xp）
+    const BUILTIN_MISSIONS = [
+        ["0000", "M0000a", "お互いの「正反対なところ」を、1つずつ褒め合う。", 2],
+        ["0000", "M0000b", "同じ依頼書を、それぞれ自分流に3分で読み解いて見せ合う。", 3],
+        ["0000", "M0000c", "相手の口癖を真似して、1分だけ会話する。", 1],
+        ["0001", "M0001a", "週末の予定を、5分で一緒に決める。", 1],
+        ["0001", "M0001b", "お互いの「締切の守り方」を白状し合う。", 2],
+        ["0010", "M0010a", "最近の決断を1つ話し、決め手を言い合う。", 2],
+        ["0010", "M0010b", "「正しさ」と「優しさ」、どちらを選ぶ派か語る。", 1],
+        ["0011", "M0011a", "お互いの「疲れる場面」を1つずつ教え合う。", 2],
+        ["0011", "M0011b", "相手に、まだ聞いたことのない質問を1つする。", 1],
+        ["0011", "M0011c", "お互いの「譲れないこだわり」を1つずつ言う。", 3],
+        ["0100", "M0100a", "最近気になっている話題を、1分ずつ語る。", 1],
+        ["0100", "M0100b", "5年後の世界を、好きに妄想して話す。", 2],
+        ["0101", "M0101a", "最近見た・読んだものを、30秒で紹介し合う。", 1],
+        ["0101", "M0101b", "お互いの「段取りの癖」を1つずつ実演する。", 3],
+        ["0110", "M0110a", "「無駄だと思うルール」を1つずつ挙げて語る。", 2],
+        ["0110", "M0110b", "理想の休日を、1分ずつ語り比べる。", 1],
+        ["0110", "M0110c", "相手の長所を、理由つきで3つ言う。", 3],
+        ["0111", "M0111a", "静かな時間と賑やかな時間、理想の配分を話す。", 2],
+        ["0111", "M0111b", "相手のテンションに合わせて、3分だけ話す。", 3],
+        ["1000", "M1000a", "初対面の人との会話術を、1つずつ伝授し合う。", 2],
+        ["1000", "M1000b", "最近の「もやっとした話」を、1分で話す。", 1],
+        ["1001", "M1001a", "次に二人で行くなら、どこか。3分で決める。", 2],
+        ["1001", "M1001b", "お互いの「朝の過ごし方」を比べる。", 1],
+        ["1010", "M1010a", "最近「ムッとしたこと」を、笑い話にして話す。", 2],
+        ["1010", "M1010b", "相手を動物にたとえて、理由を言う。", 1],
+        ["1011", "M1011a", "同じ出来事を、「事実」と「想像」で1つずつ語る。", 3],
+        ["1011", "M1011b", "お互いの「つい注目する細部」を教え合う。", 2],
+        ["1011", "M1011c", "同じ景色を、それぞれ一言で表現する。", 1],
+        ["1100", "M1100a", "感情と論理、どちらで決めがちか、最近の例で語る。", 2],
+        ["1100", "M1100b", "計画派と気分派、どちらが得か、模擬討論する。", 3],
+        ["1101", "M1101a", "迷った出来事を、「理屈」と「気持ち」の両面から話す。", 3],
+        ["1101", "M1101b", "相手の最近の悩みを、否定せず3分聞く。", 2],
+        ["1101", "M1101c", "お互いの「泣けるポイント」を1つ教える。", 1],
+        ["1110", "M1110a", "旅行の計画を、「ガチガチ」と「ゆるゆる」で作る。", 3],
+        ["1110", "M1110b", "相手の「ギリギリ」を、笑って許す約束をする。", 1],
+        ["1111", "M1111a", "自分の弱点を1つ白状し、「わかる」を数える。", 2],
+        ["1111", "M1111b", "同じタイプにしか通じない「あるある」を3つ出す。", 2],
+        ["1111", "M1111c", "お互いの欠点が一致する場所を探して、笑う。", 1]
+    ].map(r => ({ cls: r[0], id: r[1], text: r[2], xp: r[3] }));
+    const pairClassOf = (a, b) => a.split("").map((c, i) => c === b[i] ? "1" : "0").join("");
+    const pairKeyOf = (a, b) => [a, b].sort().join("|");
+    function bondLevel(xp) { let lv = 1; TB_CONFIG.BOND_LEVELS.forEach((n, i) => { if (xp >= n) lv = i + 1; }); return lv; }
+    function missionList(cls) {
+        const own = missions.filter(m => m.cls === cls);
+        return own.length ? own : BUILTIN_MISSIONS.filter(m => m.cls === cls);
+    }
+    function pickMission(key, cls, exceptId) {   // やっていないお題を優先。全部やりきったら繰り返しOK。いま出ているお題・直前にやったお題は、他にあれば続けて出さない
+        const list = missionList(cls); if (!list.length) return null;
+        const done = (state.bond[key] && state.bond[key].done) || [], recent = done[done.length - 1];
+        const tiers = [
+            list.filter(m => done.indexOf(m.id) < 0 && m.id !== exceptId),
+            list.filter(m => m.id !== exceptId && m.id !== recent),
+            list.filter(m => m.id !== exceptId),
+            list
+        ];
+        const pool = tiers.find(t => t.length);
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+    let curMission = null;
+    function bondLine(key) {
+        const xp = (state.bond[key] && state.bond[key].xp) || 0, lv = bondLevel(xp), L = TB_CONFIG.BOND_LEVELS;
+        const next = lv < L.length ? `次のレベルまで あと${L[lv] - xp}点` : "最高の絆";
+        return `絆 Lv${lv}「${TB_CONFIG.BOND_NAMES[lv - 1]}」 ${"★".repeat(lv)}${"☆".repeat(L.length - lv)}\n${xp}点・${next}`;
+    }
+    function drawMission(msg) {
+        const c = curMission, box = document.getElementById('mission-box');
+        if (!c || !c.m) { box.style.display = 'none'; return; }
+        box.style.display = '';
+        document.getElementById('ms-text').textContent = c.m.text;
+        document.getElementById('ms-bond').textContent = bondLine(c.key);
+        const mg = document.getElementById('ms-msg'); mg.textContent = msg || ''; mg.style.display = msg ? '' : 'none';
+        const bd = document.getElementById('ms-done'), bn = document.getElementById('ms-next');
+        bd.disabled = c.claimed; bd.textContent = c.claimed ? '✅ 達成済み' : `✅ やった！（絆 +${c.m.xp}）`;
+        bn.textContent = c.claimed ? '➡ 次のお題' : '🔄 別のお題';
+    }
+    function renderMission(a, b) {   // 相性の結果を出したとき
+        const key = pairKeyOf(a, b), cls = pairClassOf(a, b);
+        if (!featureOn('mission')) { curMission = null; document.getElementById('mission-box').style.display = 'none'; return; }
+        curMission = { a, b, key, cls, m: pickMission(key, cls, null), claimed: false };
+        drawMission('');
+    }
+    function missionDone() {
+        const c = curMission; if (!c || !c.m || c.claimed) return;
+        const e = state.bond[c.key] || (state.bond[c.key] = { xp: 0, done: [] });
+        const before = bondLevel(e.xp);
+        e.xp = Math.min(999, e.xp + c.m.xp);
+        e.done = e.done.filter(x => x !== c.m.id); e.done.push(c.m.id); if (e.done.length > 200) e.done.shift();
+        saveState(); c.claimed = true;
+        const after = bondLevel(e.xp);
+        drawMission(after > before ? `🎉 絆レベルアップ！ Lv${after}「${TB_CONFIG.BOND_NAMES[after - 1]}」` : `✅ 達成！ 絆 +${c.m.xp}`);
+        try { SFX.tap(2); } catch (er) {}
+    }
+    function missionNext() {
+        const c = curMission; if (!c) return;
+        c.m = pickMission(c.key, c.cls, c.m && c.m.id); c.claimed = false;
+        drawMission('');
+    }
+    // ---------- ギルドカード（FEATURES.mission と同じスイッチ。保存はせず、いまの記録から毎回つくる） ----------
+    function guildRank(n) {   // 得た称号の数 → ランク（TB_CONFIG.GUILD_RANKS）と、次のランクまでの称号の数
+        const R = TB_CONFIG.GUILD_RANKS; let at = 0;
+        R.forEach((r, i) => { if (n >= r[0]) at = i; });
+        return { rank: R[at], need: R[at + 1] ? R[at + 1][0] - n : 0 };
+    }
+    function topMine() {   // いちばん多く診断で出たタイプ（同数ならタイプ表の順）
+        const ks = Object.keys(dex.mine); if (!ks.length) return null;
+        return ks.sort((x, y) => dex.mine[y] - dex.mine[x] || ALL_TYPES.indexOf(x) - ALL_TYPES.indexOf(y))[0];
+    }
+    function topBonds(limit) {   // 絆ポイントの高いペア（同点はキー順）
+        return Object.keys(state.bond).filter(k => state.bond[k].xp > 0)
+            .sort((a, b) => state.bond[b].xp - state.bond[a].xp || (a < b ? -1 : 1)).slice(0, limit);
+    }
+    function cardPair(k) { const t = k.split("|"); document.getElementById('typeA').value = t[0]; document.getElementById('typeB').value = t[1]; showScreen('screen-compat'); }
+    function showCard() {
+        const nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const earned = earnedTitles(), g = guildRank(earned.length), top = topMine();
+        document.getElementById('gc-rank').textContent = `${g.rank[2]} ${g.rank[1]}`;
+        document.getElementById('gc-next').textContent = g.need ? `次のランクまで あと${g.need}個の称号` : "最高ランク";
+        document.getElementById('gc-top').textContent = top ? `いちばん映した姿：${top}（${nm(top)}）×${dex.mine[top]}回` : "まだ診断していません。診断すると、ここに姿が映ります。";
+        const hero = document.getElementById('gc-hero');
+        hero.innerHTML = top ? heroSvg({ t: top, aura: LIGHT_TYPES.includes(top) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null }, 0, "idle", false) : "<div style='font-size:3rem;'>🥚</div>";
+        const sv = hero.querySelector('svg'); if (sv) { sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:96px; height:auto; display:block;'; }   // 絵を小さな枠に収める
+        const gardenOn = featureOn('garden');
+        const stats = [["📖 図鑑", `${cnt(dex.types)}/${ALL_TYPES.length}`], ["🏅 称号", `${earned.length}/${TITLE_DEFS.length}`],
+            ["👥 測った相性", `${cnt(dex.pairs)}組`], ["🎓 なった職種", `${cnt(dex.jobs)}/${ALL_TYPES.length * 4}`],
+            ["💞 絆のペア", `${topBonds(999).length}組`]];
+        if (gardenOn) stats.push(["🌱 庭の記録", `${gardenDayCount()}日`]);
+        const box = document.getElementById('gc-stats'); box.innerHTML = '';
+        stats.forEach(s => { const d = document.createElement('div'); d.className = 'result-box'; d.style.cssText = 'margin:0; padding:8px; text-align:center;'; d.appendChild(mk('div', s[1], 'font-weight:bold; font-size:1.1rem;')); d.appendChild(mk('div', s[0], 'font-size:0.8rem; color:var(--text-sub);')); box.appendChild(d); });
+        document.getElementById('gc-garden').style.display = gardenOn ? '' : 'none';
+        document.getElementById('gc-frag').textContent = cnt(dex.types) >= ALL_TYPES.length ? "✨ 17番目の欠片「万華鏡の語り部」が現れている。" : `❓ 17番目の欠片：あと${ALL_TYPES.length - cnt(dex.types)}タイプに出会うと現れる。`;
+        const bl = document.getElementById('gc-bonds'); bl.innerHTML = '';
+        const ks = topBonds(TB_CONFIG.CARD_BOND_ROWS);
+        if (!ks.length) bl.appendChild(mk('p', '会話お題をクリアすると、ペアごとの絆がここに並びます。（相性を測ると、結果の下にお題が出ます）', 'margin:0 0 8px; color:var(--text-sub); font-size:0.9rem;'));
+        ks.forEach(k => {
+            const t = k.split("|"), xp = state.bond[k].xp, lv = bondLevel(xp), L = TB_CONFIG.BOND_LEVELS.length;
+            const b = document.createElement('button'); b.className = 'btn-secondary'; b.style.cssText = 'text-align:left; white-space:normal; margin-top:6px;';
+            b.appendChild(mk('div', `${t[0]}（${nm(t[0])}） × ${t[1]}（${nm(t[1])}）`, 'font-weight:bold; font-size:0.9rem;'));
+            b.appendChild(mk('div', `Lv${lv}「${TB_CONFIG.BOND_NAMES[lv - 1]}」 ${"★".repeat(lv)}${"☆".repeat(L - lv)}（${xp}点）`, 'font-size:0.85rem;'));
+            b.onclick = () => cardPair(k); bl.appendChild(b);
+        });
+        const tl = document.getElementById('gc-titles'); tl.innerHTML = '';
+        if (!earned.length) tl.appendChild(mk('p', 'まだ称号はありません。診断や相性で、称号が手に入ります。', 'margin:0;'));
+        earned.forEach(x => tl.appendChild(mk('span', '🏅 ' + x, 'display:inline-block; white-space:nowrap; margin:2px 12px 2px 0;')));
+        showScreen('screen-card');
+    }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
         document.getElementById('typeB').value = mirrorOf(myCalculatedType);
@@ -1823,6 +2012,7 @@
             const on = featureOn('dungeon');
             document.getElementById('btn-dungeon').style.display = on ? '' : 'none';
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
+            document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
         } catch (e) { /* 画面の準備前は何もしない */ }
@@ -2512,6 +2702,7 @@
         adBtn.innerText = `【動画広告】ポーションを服用する (+${AD_BONUS_MINUTES}分延長)`;
 
         recordCompat(typeA, typeB, sit.id);
+        renderMission(typeA, typeB);
         shareData.compat = { a: typeA, b: typeB, nameA: nameA, nameB: nameB, sitName: sit.name, comment: data.black_comment, item: data.recovery_item };
         showScreen('screen-result');
         startCompatScene(typeA, typeB, currentLimit);
