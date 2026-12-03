@@ -236,6 +236,24 @@
         .rank-row .tm.best { color: #6ee7b7; } .rank-row .tm.worst { color: #ff6b6b; }
         .rank-base { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px; font-weight: bold; }
         .rank-base .ic { width: 52px; line-height: 0; flex: none; }
+
+        /* ギルド評価書（FEATURES.report） */
+        .rp { margin: 12px 0; padding: 12px; border: 2px solid #d97706; border-radius: 10px; background: #1f1c30; position: relative; }
+        .rp-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--text-sub); border-bottom: 1px dashed #5b5b7a; padding-bottom: 6px; margin-bottom: 8px; }
+        .rp-stamp { position: absolute; right: 10px; top: 36px; border: 3px solid #ef4444; color: #ef4444; border-radius: 6px; padding: 1px 8px; font-weight: bold; font-size: 0.85rem; transform: rotate(-10deg); opacity: .85; pointer-events: none; }
+        .rp-title { font-size: 1.15rem; font-weight: bold; color: #fbbf24; line-height: 1.5; margin: 22px 0 6px; word-break: keep-all; overflow-wrap: anywhere; }
+        .rp-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+        .rp-job { font-size: 1.05rem; font-weight: bold; word-break: keep-all; overflow-wrap: anywhere; }
+        .rp-tag { font-size: 0.78rem; color: var(--text-sub); margin: 2px 0 0; }
+        .rp-label { margin: 10px 0 0; padding: 8px 10px; background: #2c2842; border-radius: 6px; font-size: 1.02rem; font-weight: bold; line-height: 1.6; }
+        .rp-h { margin: 14px 0 6px; font-size: 0.95rem; color: #fbbf24; }
+        .rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+        .rp-card { background: #2a2740; border-left: 3px solid #d97706; border-radius: 6px; padding: 8px; font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .rp-card b { display: block; font-size: 0.74rem; color: var(--text-sub); margin-bottom: 2px; }
+        /* 相性：査定ランクと次の一手（FEATURES.compat2） */
+        .rk { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 8px; border-radius: 6px; font-weight: bold; color: #1a1a24; margin-right: 6px; }
+        .chip { display: inline-block; width: auto; margin: 6px 6px 0 0; padding: 7px 12px; font-size: 0.82rem; border-radius: 16px; background: #3a3a4e; }
+        .chip.on { background: #d97706; }
         .bal-box { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #3a3a4e; }
         .bal-t { font-size: 0.8rem; color: #9a9ab0; margin-bottom: 4px; }
         .bal-row { margin: 8px 0; }
@@ -284,12 +302,16 @@
             <button class="btn-secondary" onclick="inviteChoose()">👥 タイプを選んで測る</button>
         </div>
         <p style="text-align: center; color: var(--text-sub);">あなたのギルド職種を判定し、他の冒険者との「限界会話時間」をシニカルに分析します。</p>
+        <div id="guide-box" class="result-box" style="display:none;">
+            <p style="font-weight:bold; margin:0 0 4px;">🧚 受付</p>
+            <p id="guide-text" style="margin:0; line-height:1.6;"></p>
+        </div>
         <button id="btn-dungeon" onclick="startDungeon()" style="display:none">⚔ 冒険に出る（ダンジョン診断）</button>
         <button id="btn-quick" onclick="startDiagnosis()">📜 職種診断を始める (全16問)</button>
-        <button class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
+        <button id="btn-direct" class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
         <button id="btn-card" class="btn-secondary" onclick="showCard()" style="display:none">🪪 ギルドカード</button>
-        <button class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
+        <button id="btn-dex" class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
         <p id="login-line" class="note" style="display:none; text-align:center; margin:10px 0 0;"></p>
         <button id="btn-login" class="btn-secondary" style="display:none" onclick="showLogin()">🔑 ログイン</button>
     </div>
@@ -422,7 +444,21 @@
         <h3>🎉 あなたの判定職種</h3>
         <div id="hatch-stage" class="stage" style="background:#f1dfc0"><div id="my-char"></div><div class="ground"></div></div>
         <div class="modes"><button class="btn-secondary" onclick="setMode('idle')">待機</button><button class="btn-secondary" onclick="setMode('walk')">歩く</button><button class="btn-secondary" onclick="setMode('run')">走る</button></div>
-        <div class="result-box">
+        <div id="rp" class="rp" style="display:none;">
+            <div class="rp-head"><span>🏛 冒険者ギルド　職種評価書</span><span id="rp-no"></span></div>
+            <div class="rp-stamp">判定済</div>
+            <div id="rp-title" class="rp-title"></div>
+            <div class="rp-badges"><span id="rp-type" class="my-type-badge"></span><span id="rp-job" class="rp-job"></span></div>
+            <p id="rp-tag" class="rp-tag"></p>
+            <div class="rp-label"><span style="font-size:0.74rem; color:var(--text-sub); display:block; font-weight:normal;">ギルド総評</span><span id="rp-label"></span></div>
+            <div class="rp-h">📊 能力値</div>
+            <div id="rp-stats"></div>
+            <div class="rp-h">📋 評価欄</div>
+            <div id="rp-grid" class="rp-grid"></div>
+            <div id="rp-extra"></div>
+            <p id="rp-newtitle" class="note" style="margin:8px 0 0;"></p>
+        </div>
+        <div id="my-oldbox" class="result-box">
             <p><strong>称号:</strong> <span id="my-title" style="font-weight: bold;"></span></p>
             <p><strong>タイプ:</strong> <span id="my-type-code" class="my-type-badge"></span></p>
             <p><strong>種族:</strong> <span id="my-race"></span></p>
@@ -438,6 +474,20 @@
             <div id="my-balance" class="bal-box"></div>
             <p id="my-newtitle" class="note" style="margin:8px 0 0;"></p>
         </div>
+        <div id="rp-actions" style="display:none;">
+            <button style="background:#d97706;" onclick="goToCompatWithMyType()">🤝 誰かとの相性を測る</button>
+            <button class="btn-secondary" onclick="shareCard('my')">📤 結果をシェア（画像）</button>
+            <button style="background:#7c3aed;" onclick="shareInvite()">💌 友達に測ってもらう（招待リンク）</button>
+            <button id="rp-more-btn" class="btn-secondary" onclick="rpMore()">▼ もっと見る</button>
+            <div id="rp-more" style="display:none;">
+                <button class="btn-secondary" onclick="mirrorCompat()">🪞 鏡像とのブラック相性を測る</button>
+                <button class="btn-secondary" onclick="openRanking('screen-my-result', myCalculatedType)">🏆 相性ベスト3／ワースト3を見る</button>
+                <button class="btn-secondary" onclick="showDex()">📖 冒険者図鑑を見る</button>
+                <button class="btn-secondary" onclick="window.open(xUrl('my'),'_blank')">𝕏 に文章だけ投稿</button>
+            </div>
+            <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
+        </div>
+        <div id="my-oldbtns">
         <button style="background:#d97706;" onclick="shareCard('my')">📤 結果をシェア（画像）</button>
         <button class="btn-secondary" onclick="window.open(xUrl('my'),'_blank')">𝕏 に文章だけ投稿</button>
         <button class="btn-secondary" onclick="mirrorCompat()">🪞 <span class="nb">鏡像との</span><span class="nb">ブラック相性を測る</span></button>
@@ -446,6 +496,7 @@
         <button onclick="goToCompatWithMyType()">🤝 <span class="nb">他のキャラとの</span><span class="nb">ブラック相性を測る</span></button>
         <button onclick="openRanking('screen-my-result', myCalculatedType)">🏆 <span class="nb">相性ベスト3／</span><span class="nb">ワースト3を見る</span></button>
         <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
+        </div>
     </div>
 
     <!-- 画面4: 相性チェッカー -->
@@ -486,10 +537,19 @@
             <p><strong>ペア:</strong> <span id="res-pair"></span></p>
             <p><strong>シチュエーション:</strong> <span id="res-situation"></span></p>
             <p><strong>限界会話時間:</strong> <span id="res-time" style="color: var(--danger-color); font-weight: bold;"></span></p>
+            <p id="res-rank-row" style="display:none;"><strong>査定ランク:</strong> <span id="res-rank"></span></p>
             <p><strong>ブラック解説:</strong><br><span id="res-comment" style="line-height: 1.6;"></span></p>
             <p id="res-mirror" class="note" style="display:none; color:#fbbf24;"></p>
             <p id="res-note" class="note"></p>
             <p id="res-newtitle" class="note"></p>
+        </div>
+
+        <div id="nx-box" class="result-box" style="display:none;">
+            <p style="font-weight:bold; margin:0 0 2px;">🔁 次の一手</p>
+            <p id="nx-count" class="note" style="margin:0 0 4px;"></p>
+            <div id="nx-chips"></div>
+            <button class="btn-secondary" onclick="chainRandom()">🎲 ランダムな相手で測る</button>
+            <button class="btn-secondary" onclick="showScreen('screen-compat')">👥 相手を選んで測る</button>
         </div>
 
         <div id="mission-box" class="result-box" style="display:none;">
@@ -886,6 +946,7 @@
 
     function showScreen(screenId) {
         SFX.onScreen(screenId);
+        if (screenId === 'screen-menu' && typeof renderFeatures === 'function') renderFeatures();   // 初回導線：診断後に、解放された項目を出す
         const cont = document.querySelector('.container'); if (cont) cont.classList.toggle('opening', screenId === 'screen-opening');   // オープニングだけ、上の見出しを隠す
         if (screenId !== 'screen-opening' && typeof opTimers !== 'undefined') opTimers.forEach(clearTimeout);
         if (screenId !== 'screen-my-result' && typeof heroTimer !== 'undefined') clearInterval(heroTimer);
@@ -956,7 +1017,7 @@
         });
         if (Array.isArray(d.config)) d.config.forEach(r => {   // シート Config: key（機能名）／value（TRUE・FALSE）
             const k = String(r.key || "").trim().toLowerCase();
-            if (/^[a-z]{2,12}$/.test(k)) featureSheet[k] = (r.value === true || /^(true|1|on|yes|はい)$/i.test(String(r.value).trim()));
+            if (/^[a-z][a-z0-9]{1,11}$/.test(k)) featureSheet[k] = (r.value === true || /^(true|1|on|yes|はい)$/i.test(String(r.value).trim()));
         });
         renderFeatures();
     }
@@ -1355,17 +1416,21 @@
         });
     }
     // 解説文を、できるだけ大きい文字（30〜26px）で5行以内に収める（収まらなければ26pxで6行）
-    function linesNeeded(g, text, maxW) { let n = 1, w = 0; for (const ch of text) { const cw = g.measureText(ch).width; if (w + cw > maxW && w > 0) { n++; w = cw; } else w += cw; } return n; }
+    const NO_LINE_START = "。、，．）」』】！？…";   // 行の先頭に来てはいけない文字（前の行の終わりに残す）
+    function linesNeeded(g, text, maxW) { let n = 1, w = 0; for (const ch of text) { const cw = g.measureText(ch).width; if (w + cw > maxW && w > 0 && NO_LINE_START.indexOf(ch) < 0) { n++; w = cw; } else w += cw; } return n; }
     function compatTextLayout(g, text, F) {
         let cf = 30;
         for (; cf > 26; cf -= 2) { g.font = `${cf}px ${F}`; if (linesNeeded(g, text, 900) <= 5) break; }
         g.font = `${cf}px ${F}`;
         return { cf, lh: Math.round(cf * 1.46), n: linesNeeded(g, text, 900) };
     }
+    function cardCompatText(g, d, F) {   // 6行に収まらないときは、場面の一文を省いた文を画像に使う
+        return (compatTextLayout(g, d.comment, F).n > 6 && d.commentBase) ? d.commentBase : d.comment;
+    }
     function wrapText(g, text, x, y, maxW, lh, maxLines) {
         let line = "", n = 0;
         for (const ch of text) {
-            if (g.measureText(line + ch).width > maxW && line) {
+            if (g.measureText(line + ch).width > maxW && line && NO_LINE_START.indexOf(ch) < 0) {
                 n++;
                 if (n >= maxLines) { g.fillText(line.slice(0, -1) + "…", x, y); return y + lh; }
                 g.fillText(line, x, y); y += lh; line = ch;
@@ -1417,8 +1482,8 @@
             g.fillStyle = "#b8b8c8"; g.font = `28px ${F}`; g.fillText(d.sitName, W / 2, 846);
             g.fillStyle = "#ff6b6b"; g.font = `bold 86px ${F}`; g.fillText(`限界会話時間 ${currentLimit}分`, W / 2, 950);
             g.textAlign = "left"; g.fillStyle = "#ffffff";
-            const lay = compatTextLayout(g, d.comment, F);
-            const y = wrapText(g, d.comment, 90, 1018, 900, lay.lh, 6);
+            const txt = cardCompatText(g, d, F), lay = compatTextLayout(g, txt, F);
+            const y = wrapText(g, txt, 90, 1018, 900, lay.lh, 6);
             g.textAlign = "center"; g.fillStyle = "#6ee7b7"; g.font = `28px ${F}`; g.fillText(`特効薬: ${d.item}`, W / 2, Math.min(y + 12, 1288));
         }
         g.textAlign = "center"; g.fillStyle = "#8888a0"; g.font = `26px ${F}`; g.fillText(HASH, W / 2, 1316);
@@ -1503,6 +1568,7 @@
         document.getElementById('my-extra').innerText = `${sg ? sg[1] + " " + sg[0] : "星座は秘密"}／${au[0]}属性${eto ? "／" + eto + "年" : ""}`;
         shareData.my = { saying: (PROFILE[t] || {}).saying, weak: (PROFILE[t] || {}).weak, type: t, className: job, sideJob: side, race, title: document.getElementById('my-title').innerText, extra: document.getElementById('my-extra').innerText, cfg: heroCfg };
         recordMyResult(t, job);
+        renderReport();
         SFX.setResult(sg ? sg[2] : (LIGHT_TYPES.includes(t) ? "light" : "dark"));
         showScreen('screen-my-result');
         playHatch();
@@ -1584,6 +1650,43 @@
         document.getElementById('my-balance').innerHTML = `<div class="bal-t">性格バランス</div>${rows}`;
     }
 
+    // ---------- ギルド評価書（FEATURES.report。従来の結果画面の部品は残し、設定で切り替える） ----------
+    const GUILD_LABEL = {"INTJ": "「頭がいい」というより、雑談の出口が見えない人。", "INTP": "「考え深い」というより、調べ物から帰ってこない人。", "ENTJ": "「頼れる」というより、議長が止まらない人。", "ENTP": "「発想が豊か」というより、反論が止まらない人。", "INFJ": "「繊細」というより、察しすぎて先に疲れる人。", "INFP": "「優しい」というより、最初の一歩が遠い人。", "ENFJ": "「面倒見がいい」というより、全員の分まで倒れる人。", "ENFP": "「明るい」というより、始めた数だけ終わっていない人。", "ISTJ": "「真面目」というより、予定外に弱い人。", "ISFJ": "「気配り上手」というより、断れない人。", "ESTJ": "「しっかり者」というより、雑談にも期限を付ける人。", "ESFJ": "「社交的」というより、勝手に幹事になる人。", "ISTP": "「クール」というより、説明の場面で黙る人。", "ISFP": "「感性豊か」というより、決めたあとも揺れる人。", "ESTP": "「行動力がある」というより、説明書を読まない人。", "ESFP": "「ムードメーカー」というより、帰る時間を忘れる人。"};   // ギルド総評（16タイプ）
+    const STAT_NAMES = { EI: ["酒場の声量", "静かな観察眼"], SN: ["足元の確かさ", "先読みの翼"], TF: ["理の鋭さ", "情の厚み"], JP: ["段取りの鎖", "即興の風"] };
+    function rpMore() {
+        const m = document.getElementById('rp-more'), open = m.style.display === 'none';
+        m.style.display = open ? '' : 'none';
+        document.getElementById('rp-more-btn').textContent = open ? '▲ 閉じる' : '▼ もっと見る';
+    }
+    function renderReport() {
+        const on = featureOn('report'), g = id => document.getElementById(id);
+        g('rp').style.display = on ? '' : 'none'; g('rp-actions').style.display = on ? '' : 'none';
+        g('my-oldbox').style.display = on ? 'none' : ''; g('my-oldbtns').style.display = on ? 'none' : '';
+        if (!on) return;
+        const t = myCalculatedType, txt = id => g(id).textContent, now = new Date();
+        const mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
+        g('rp-no').textContent = `№ TB-${mm}${dd}-${(hashStr(t + now.getFullYear() + mm + dd) % 4096).toString(16).toUpperCase().padStart(3, '0')}`;
+        g('rp-title').textContent = txt('my-title');
+        g('rp-type').textContent = t; g('rp-job').textContent = txt('my-class-name');
+        g('rp-tag').textContent = '気質：' + txt('my-catch');
+        g('rp-label').textContent = GUILD_LABEL[t] || '';
+        g('rp-stats').innerHTML = AXIS_GROUPS.map(ax => {
+            const p = myBalance[ax] != null ? myBalance[ax] : 50, n = STAT_NAMES[ax], hi = 'color:#fbbf24; font-weight:bold;';
+            return `<div class="bal-row"><div class="bal-l"><span style="${p >= 50 ? hi : ''}">${n[0]} ${p}%</span><span style="${p < 50 ? hi : ''}">${100 - p}% ${n[1]}</span></div><div class="bal"><i style="width:${p}%"></i></div></div>`;
+        }).join('');
+        const grid = g('rp-grid'); grid.innerHTML = '';
+        [['得意技', 'my-skill'], ['弱点', 'my-weak'], ['口癖', 'my-saying'], ['副業', 'my-side'], ['種族', 'my-race'], ['星座・属性', 'my-extra']].forEach(f => {
+            const v = txt(f[1]); if (!v || v === '—') return;
+            const c = document.createElement('div'); c.className = 'rp-card';
+            const b = document.createElement('b'); b.textContent = f[0]; c.appendChild(b); c.appendChild(document.createTextNode(v)); grid.appendChild(c);
+        });
+        const ex = g('rp-extra'); ex.innerHTML = '';
+        const add = (label, v) => { const c = document.createElement('div'); c.className = 'rp-card'; c.style.marginTop = '6px'; const b = document.createElement('b'); b.textContent = label; c.appendChild(b); c.appendChild(document.createTextNode(v)); ex.appendChild(c); };
+        if (txt('my-mirror')) add('🪞 鏡像（もう一人の自分）', txt('my-mirror'));
+        if (g('my-edge-row').style.display !== 'none' && txt('my-edge')) add('🌗 揺らぎの称号', txt('my-edge'));
+        g('rp-newtitle').textContent = txt('my-newtitle');
+        g('rp-more').style.display = 'none'; g('rp-more-btn').textContent = '▼ もっと見る';
+    }
     function goToCompatWithMyType() {
         if (inviteMode && inviteFrom) {   // 招待から来た人：Aに誘った人、Bに自分
             document.getElementById('typeA').value = inviteFrom;
@@ -1597,9 +1700,9 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-01a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-02a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -1617,6 +1720,7 @@
         GARDEN_SCENERY_DAYS: [7, 30, 100],   // 庭の景色が増える、記録した日数
         BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
         GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [2, "ブロンズ冒険者", "🥉"], [4, "シルバー冒険者", "🥈"], [7, "ゴールド冒険者", "🥇"], [10, "プラチナ冒険者", "💎"], [13, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（得た称号の数がこの数以上で、そのランク）
+        COMPAT_RANKS: [[58, "S", "奇跡の相性"], [44, "A", "戦友"], [34, "B", "安定の相棒"], [23, "C", "普通に楽しい"], [12, "D", "要・特効薬"], [0, "E", "危険域"]],   // 査定ランク：通常の酒場に換算した限界会話時間（分）がこの数以上でそのランク
         CARD_BOND_ROWS: 5,   // ギルドカード：絆の高いペアを何組まで出すか
         BOND_NAMES: ["顔見知り", "酒場仲間", "パーティ仲間", "背中を預ける相棒", "魂の盟友"]   // 絆レベル1〜5の呼び名
     };
@@ -1955,6 +2059,49 @@
         earned.forEach(x => tl.appendChild(mk('span', '🏅 ' + x, 'display:inline-block; white-space:nowrap; margin:2px 12px 2px 0;')));
         showScreen('screen-card');
     }
+    // ---------- 相性Ver2（FEATURES.compat2）：場面の一文・査定ランク・次の一手 ----------
+    // 場面の一文：ペアの違いの出方（同タイプ／ST／S／T／J／E）×シチュエーション。{S}{N}{T}{F}{J}{P}{E}{I}＝その軸の側にいる人の職種名
+    const SCENE_LINES = {"same": {"1": "同じ癖が二人分そろい、注文より先に話題が被った。", "2": "二人とも同じ手順で原因を探し、同じ場所で同時に詰まった。", "3": "相手の緊張が自分のことのように分かり、二人とも同じタイミングで水を飲んだ。", "4": "幹事に向いた条件を二人とも満たし、二人とも「あなたがどうぞ」と言った。", "5": "二人とも窓際を譲ろうとして、座席の前で三十秒かかった。", "6": "返信の速さも文体も同じで、会話が自分宛ての手紙のようになった。"}, "ST": {"1": "話題の選び方も、正解の決め方も違う二人。飲み物が届くまでに、別々の世界観が確定した。", "2": "片方は事実から、もう片方は気持ちから原因を語り、障害報告書が二通できた。", "3": "メニューを決めるだけで、通訳が必要になった。", "4": "片方は条件を並べ、もう片方は雰囲気で語る。候補の店が増えるたび、基準も増えていった。", "5": "窓の外を「景色」と呼ぶか「気配」と呼ぶかで、すでに温度差がある。", "6": "同じスレッドなのに、用件と気持ちが別々に返信され、会話は二本立てで進んだ。"}, "S": {"1": "{S}は目の前の話をし、{N}は三歩先の話をする。同じ席なのに、見ている時間軸が違う。", "2": "{S}が目の前のエラーを直す横で、{N}は設計の根っこを疑い始めた。", "3": "{S}は料理の味を語り、{N}は店の物語を語る。どちらも楽しいのに、会話が交わらない。", "4": "{S}が予算と日程を並べると、{N}は「理想の飲み会」を語り始めた。議題が二階建てになった。", "5": "{S}は到着時刻を確認し、{N}は旅の意味を考える。窓の外の富士山は、ただ見られていた。", "6": "{S}の短い事実報告に、{N}は行間を読んで長文で返す。文字数が毎回五倍違う。"}, "T": {"1": "{T}は理由を聞き、{F}は気持ちを聞く。同じ話なのに、受け取る場所が違う。", "2": "{T}は原因を分析し、{F}は担当者の顔色を心配する。報告書の欄が一つ増えた。", "3": "{T}の正論に、{F}は笑顔でうなずいた。ただし、目は少し遠い。", "4": "{T}が最適解を出すと、{F}は「あの人が気にするかも」と言った。最適解は保留になった。", "5": "{T}は効率の話をし、{F}は隣の人の寝顔の話をした。どちらも事実である。", "6": "{T}の「了解」は完了報告で、{F}の「了解」は気持ちの確認。既読の重さが違う。"}, "J": {"1": "{J}は終わりの時間を気にし、{P}は始まったばかりの話を広げる。時計だけが別々に進む。", "2": "{J}が工程表を引く横で、{P}が新しい案を思いついた。炎上より先に、スケジュールが燃えた。", "3": "{J}は予定の時間を、{P}はその場の流れを信じている。解散の合図だけ、どちらも出せない。", "4": "{J}が締切を決め、{P}は「ギリギリでいけるよ」と言った。日程が二つ存在している。", "5": "{J}は降りる駅を三回確認し、{P}は車内で出会った人と盛り上がっている。", "6": "{J}は即返信し、{P}は三日後に返信する。親戚の間に「既読の格差」という言葉が生まれた。"}, "E": {"1": "{E}がよく話し、{I}がよく考える。会話の量は違っても、体感温度は意外と同じ。", "2": "{E}は声に出して状況を整理し、{I}は黙って原因を探した。炎上が、うるさい版と静かな版で同時進行している。", "3": "{E}は沈黙を気遣い、{I}は沈黙を楽しんでいる。気遣いの往復で、店のBGMだけが主役になった。", "4": "{E}が「誰か決めて」と言い、{I}は「誰かが決めるまで待つ」。待ち時間だけは、全員平等だった。", "5": "{E}は隣席に話しかけたく、{I}はイヤホンを探している。座席の距離は、そのまま保たれた。", "6": "{E}は通話したくなり、{I}は文字で済ませたい。通知だけが、無言で増えていった。"}};
+    function sceneKey(a, b) {
+        if (a === b) return "same";
+        const df = L => a.includes(L) !== b.includes(L), sn = df("S"), tf = df("T");
+        if (sn && tf) return "ST"; if (sn) return "S"; if (tf) return "T"; if (df("J")) return "J"; return "E";
+    }
+    function sceneLine(a, b, sitId) {
+        if (!featureOn('compat2')) return "";
+        const set = SCENE_LINES[sceneKey(a, b)], line = set && set[String(sitId)]; if (!line) return "";
+        const nm = t => (characters[t] || { name: t }).name, who = {};
+        "SNTFJPEI".split("").forEach(L => { who[L] = a.includes(L) ? nm(a) : (b.includes(L) ? nm(b) : ""); });
+        return line.replace(/\{([SNTFJPEI])\}/g, (_, L) => who[L]);
+    }
+    const RANK_COLORS = { S: "#fbbf24", A: "#f97316", B: "#34d399", C: "#60a5fa", D: "#a78bfa", E: "#ef4444" };
+    function rankFromBase(base) { const R = TB_CONFIG.COMPAT_RANKS; return R.find(r => base >= r[0]) || R[R.length - 1]; }
+    let pairSits = {};   // この訪問で、ペアごとに測ったシチュエーション（次の一手の✓）
+    const SIT_SHORT = { "1": "酒場", "2": "デスマーチ", "3": "初デート", "4": "幹事決め", "5": "新幹線", "6": "家族LINE" };
+    function renderNext(a, b, sitId, base) {
+        const box = document.getElementById('nx-box'), rr = document.getElementById('res-rank-row');
+        if (!featureOn('compat2')) { box.style.display = 'none'; rr.style.display = 'none'; return; }
+        const rk = rankFromBase(base);
+        document.getElementById('res-rank').innerHTML = ''; const sp = document.createElement('span'); sp.className = 'rk'; sp.style.background = RANK_COLORS[rk[1]]; sp.textContent = rk[1];
+        document.getElementById('res-rank').appendChild(sp); document.getElementById('res-rank').appendChild(document.createTextNode(rk[2]));
+        rr.style.display = '';
+        const key = pairKeyOf(a, b); (pairSits[key] = pairSits[key] || {})[sitId] = 1;
+        const row = document.getElementById('nx-chips'); row.innerHTML = '';
+        situations.forEach(s => {
+            const c = document.createElement('button'); c.className = 'chip' + (s.id === sitId ? ' on' : '');
+            c.textContent = (pairSits[key][s.id] ? '✓ ' : '') + (isSitLocked(s) ? '🔒 ' : '') + (SIT_SHORT[s.id] || s.name.slice(0, 8));
+            c.onclick = () => chainSit(s.id); row.appendChild(c);
+        });
+        const done = situations.filter(s => pairSits[key][s.id]).length;
+        document.getElementById('nx-count').textContent = `このペアで測ったシチュエーション：${done}/${situations.length}（ランクはペアで共通、分数は場面で変わる）`;
+        box.style.display = '';
+    }
+    function chainSit(id) { document.getElementById('situation').value = id; fetchCompatibility(); }
+    function chainRandom() {
+        const a = document.getElementById('typeA').value, cur = document.getElementById('typeB').value;
+        const pool = ALL_TYPES.filter(t => t !== cur); document.getElementById('typeB').value = pool[Math.floor(Math.random() * pool.length)];
+        fetchCompatibility();
+    }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
         document.getElementById('typeB').value = mirrorOf(myCalculatedType);
@@ -2015,6 +2162,16 @@
             document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
+            // 初回導線（guide）：まだ診断していない人には、診断と直接相性だけを見せ、ほかは診断後に解放する
+            const first = featureOn('guide') && cnt(dex.mine) === 0;
+            const inv = document.getElementById('invite-box').style.display !== 'none';
+            const gb = document.getElementById('guide-box'); gb.style.display = (first && !inv) ? '' : 'none';
+            document.getElementById('btn-dex').style.display = first ? 'none' : '';   // 図鑑は初回だけ隠す（診断後は元に戻す）
+            if (first) {
+                ['btn-garden', 'btn-card', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); un.push('冒険者図鑑・称号');
+                document.getElementById('guide-text').textContent = `ようこそ、冒険者さん。まずは、あなたのギルド職種を判定しましょう。診断が終わると、${un.join('・')}が解放されます。`;
+            }
         } catch (e) { /* 画面の準備前は何もしない */ }
     }
 
@@ -2525,14 +2682,15 @@
         const pk = [a, b].sort().join("-");
         const tier = SPECIAL_TIER[pk] || (a === b ? "same" : w >= 6 ? "high" : w >= 3 ? "mid" : "low");
         let lim = SPECIAL_MIN[pk] != null ? SPECIAL_MIN[pk] : Math.max(5, 60 - w * 6 + (h % 7) - 3);
+        const baseMin = lim;   // 査定ランクは、シチュエーション補正の前の値で決める
         lim = Math.max(3, Math.round(lim * (SIT_F[String(sitId)] || 1)));   // シチュエーション補正
         const tpl = SPECIAL[pk] || TPL[tier][h % TPL[tier].length];
         const [aAct, aMine, aItem] = TALK[a], [bAct, bMine, bItem] = TALK[b];
         const nm = t => (characters[t] || { name: t }).name;
         const val = { A: nm(a), B: nm(b), aAct, bAct, aMine, bMine };
         Object.keys(TALK).forEach(k => { val[k] = nm(k); });
-        const text = tpl.replace(/\{(\w+)\}/g, (_, k) => val[k]) + tailOf(tier, sitId, h);
-        return { limit_minutes: lim, black_comment: text, recovery_item: `${(h >>> 5) % 2 ? TALK[pk.split("-")[0]][2] : TALK[pk.split("-")[1]][2]}（動画視聴）`, is_generated: true };
+        const body = tpl.replace(/\{(\w+)\}/g, (_, k) => val[k]), tail = tailOf(tier, sitId, h), text = body + sceneLine(a, b, sitId) + tail;
+        return { limit_minutes: lim, base_minutes: baseMin, black_comment: text, base_comment: body + tail, recovery_item: `${(h >>> 5) % 2 ? TALK[pk.split("-")[0]][2] : TALK[pk.split("-")[1]][2]}（動画視聴）`, is_generated: true };
     }
 
     // ---------- 相性画面の演出：向かい合う2体＋限界ゲージ ----------
@@ -2702,8 +2860,9 @@
         adBtn.innerText = `【動画広告】ポーションを服用する (+${AD_BONUS_MINUTES}分延長)`;
 
         recordCompat(typeA, typeB, sit.id);
+        renderNext(typeA, typeB, sit.id, data.base_minutes != null ? data.base_minutes : currentLimit / (SIT_F[String(sit.id)] || 1));
         renderMission(typeA, typeB);
-        shareData.compat = { a: typeA, b: typeB, nameA: nameA, nameB: nameB, sitName: sit.name, comment: data.black_comment, item: data.recovery_item };
+        shareData.compat = { a: typeA, b: typeB, nameA: nameA, nameB: nameB, sitName: sit.name, comment: data.black_comment, commentBase: data.base_comment || data.black_comment, item: data.recovery_item };
         showScreen('screen-result');
         startCompatScene(typeA, typeB, currentLimit);
     }
