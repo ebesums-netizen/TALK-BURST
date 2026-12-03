@@ -145,14 +145,14 @@
         @keyframes hopR { 40% { transform: translate(28px,-14px); } }
         @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
         .hopL { animation: hopL .3s ease-out; } .hopR { animation: hopR .3s ease-out; } .pop { animation: pop .5s ease-out; }
-        @media (prefers-reduced-motion: reduce) { .hopL, .hopR, .pop { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { html:not(.fm) .hopL, html:not(.fm) .hopR, html:not(.fm) .pop { animation: none; } }
         @keyframes eh { 0%,100% { transform: translateY(0) scale(1.06,.9); } 50% { transform: translateY(-26px) scale(.95,1.05); } }
         .eg { display: block; margin: 0 auto; transform-origin: 50% 100%; animation: eh .8s ease-in-out infinite; }
         #q-char { padding-top: 30px; } #my-char { padding-top: 8px; }
         #my-char svg:not([class*="eg"]) { width: 230px; }   /* 判定職種の画面のキャラクターを大きく（卵は今のまま） */
         .modes { display: flex; gap: 6px; justify-content: center; margin: 0 0 10px; }
         .modes button { width: auto; margin: 0; padding: 6px 14px; font-size: 0.85rem; }
-        @media (prefers-reduced-motion: reduce) { .eg { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { html:not(.fm) .eg { animation: none; } }
         .duo { display: flex; justify-content: center; } .duo svg { width: 140px; }
         .gauge { position: relative; height: 22px; border: 2px solid #555; border-radius: 6px; background: #2a2a3a; margin: 0 0 12px; overflow: hidden; }
         .gauge i { display: block; height: 100%; width: 100%; background: var(--danger-color); }
@@ -162,7 +162,7 @@
         .shake { animation: shk .35s infinite; transform-origin: 50% 100%; } .shake2 { animation: shk .16s infinite; transform-origin: 50% 100%; }
         @keyframes flsh { 0% { filter: brightness(3); } 100% { filter: none; } }
         .flashing { animation: flsh .6s ease-out; }
-        @media (prefers-reduced-motion: reduce) { .shake, .shake2, .flashing { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { html:not(.fm) .shake, html:not(.fm) .shake2, html:not(.fm) .flashing { animation: none; } }
 
 
         /* ---- オープニング画面（2026-11-19） ---- */
@@ -190,7 +190,7 @@
         .op-play .op-egg { animation: opHop .7s ease-in-out 1s infinite; } .op-play .op-egg.e2 { animation-delay: 1.15s; } .op-play .op-egg.e3 { animation-delay: 1.3s; }
         .op-play .op-egg.slip { animation: opSlip .9s ease-in forwards; }
         .op-play .op-spark { animation: opTwinkle 1.4s ease-in-out infinite; } .op-play .op-spark.s2 { animation-delay: .4s; } .op-play .op-spark.s3 { animation-delay: .8s; }
-        @media (prefers-reduced-motion: reduce) { .op-tap, .op-play .op-title, .op-play .op-egg, .op-play .op-egg.slip, .op-play .op-spark { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { html:not(.fm) .op-tap, html:not(.fm) .op-play .op-title, html:not(.fm) .op-play .op-egg, html:not(.fm) .op-play .op-egg.slip, html:not(.fm) .op-play .op-spark { animation: none; } }
 
         /* ---- 画面の崩れ修正（2026-11-15） ---- */
         .nb { display: inline-block; }
@@ -574,6 +574,7 @@
 
     <p class="disclaimer">※ このアプリはエンターテインメント目的の独自診断です。公式の性格検査・心理検査とは関係がなく、結果は公式の検査結果と異なる場合があります。診断結果の科学的・心理学的な正確さを保証するものではありません。</p>
     <p class="disclaimer" id="app-version" style="margin-top:4px;"></p>
+    <p class="disclaimer" id="motion-note" style="margin-top:4px; display:none;"></p>
 </div>
 
 <script>
@@ -1016,8 +1017,10 @@
             if (/^[01]{4}$/.test(cls) && id && text) missions.push({ id, cls, text, xp: Math.max(1, Math.min(3, xp)) });
         });
         if (Array.isArray(d.config)) d.config.forEach(r => {   // シート Config: key（機能名）／value（TRUE・FALSE）
-            const k = String(r.key || "").trim().toLowerCase();
-            if (/^[a-z][a-z0-9]{1,11}$/.test(k)) featureSheet[k] = (r.value === true || /^(true|1|on|yes|はい)$/i.test(String(r.value).trim()));
+            // 見出しの文字が崩れていても（先頭に余計な文字が付いても）、「key」「value」で終わる列を読む
+            const kh = Object.keys(r).find(h => /key$/i.test(String(h).trim())), vh = Object.keys(r).find(h => /value$/i.test(String(h).trim()));
+            const k = String(r.key != null ? r.key : (kh ? r[kh] : "")).trim().toLowerCase(), val = r.value != null ? r.value : (vh ? r[vh] : "");
+            if (/^[a-z][a-z0-9]{1,11}$/.test(k)) featureSheet[k] = (val === true || /^(true|1|on|yes|はい)$/i.test(String(val).trim()));
         });
         renderFeatures();
     }
@@ -1511,12 +1514,31 @@
     }
 
     // ---------- 孵化（プロフィール入力 → 結果） ----------
+    // ---------- 動きの設定：端末が「動きを減らす」設定のとき、アニメーションを止める（画面の下のリンクで動かせる） ----------
+    const OS_REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    function motionForced() { try { if (/[?&]anim=1\b/.test(location.search)) return true; return localStorage.getItem("tb_motion") === "1"; } catch (e) { return false; } }
+    function motionReduced() { return OS_REDUCED && !motionForced(); }
+    function applyMotion() {
+        document.documentElement.classList.toggle('fm', OS_REDUCED && motionForced());
+        const n = document.getElementById('motion-note'); if (!n) return;
+        if (!OS_REDUCED) { n.style.display = 'none'; return; }
+        n.style.display = '';
+        n.textContent = motionForced() ? '🎞 アニメーション：動かす設定にしています。' : '🎞 お使いの端末が「動きを減らす」設定のため、アニメーションを止めています。';
+        const a = document.createElement('a'); a.href = '#'; a.style.cssText = 'color:#d97706; margin-left:6px;'; a.textContent = motionForced() ? '止める' : '動かす';
+        a.onclick = ev => { ev.preventDefault(); toggleMotion(); }; n.appendChild(a);
+    }
+    function toggleMotion() {
+        try { if (motionForced() && !/[?&]anim=1\b/.test(location.search)) localStorage.removeItem("tb_motion"); else localStorage.setItem("tb_motion", "1"); } catch (e) {}
+        applyMotion();
+        if (document.getElementById('screen-my-result').classList.contains('active')) startHero();
+    }
+    applyMotion();
     let heroTimer = null, heroT = 0, heroMode = "walk", heroCfg = null;
     function heroDraw(first) { document.getElementById('my-char').innerHTML = heroSvg(heroCfg, heroT, heroMode, first); }
     function setMode(m) { heroMode = m; }
     function startHero() {
         clearInterval(heroTimer); heroT = 0; heroDraw(true);
-        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (motionReduced()) return;
         heroTimer = setInterval(() => { heroT++; heroDraw(false); }, 140);
     }
     // 孵化演出：卵が揺れてひびが入り、光って、キャラが登場
@@ -1525,7 +1547,7 @@
         hatchTimers.forEach(clearTimeout); hatchTimers = [];
         clearInterval(heroTimer);
         const el = document.getElementById('my-char'), stg = document.getElementById('hatch-stage');
-        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { SFX.birth(); startHero(); hatchTimers.push(setTimeout(() => SFX.resultReady(), 1700)); return; }
+        if (motionReduced()) { SFX.birth(); startHero(); hatchTimers.push(setTimeout(() => SFX.resultReady(), 1700)); return; }
         [0, 1, 2, 3].forEach(s => hatchTimers.push(setTimeout(() => {
             el.innerHTML = `<div class="${s >= 2 ? "shake2" : "shake"}">${eggSvg(s, "")}</div>`;
             SFX.crack(s);
@@ -1700,7 +1722,7 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-02a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-02b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -2775,7 +2797,7 @@
         clearInterval(cmpTimer); cmpPair = [a, b]; cmpT = 0;
         const cfg = t => ({ t, aura: LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null });
         const cA = cfg(a), cB = cfg(b), t0 = Date.now(), DUR = 5000;
-        const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const reduce = motionReduced();
         const draw = () => {
             const pct = reduce ? 0 : Math.max(0, 1 - (Date.now() - t0) / DUR);
             const mode = pct > 0.5 ? "idle" : pct > 0 ? "walk" : "run";   // ゲージが減るほど落ち着きを失い、最後は逃走
