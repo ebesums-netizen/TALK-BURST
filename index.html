@@ -311,6 +311,7 @@
         <button id="btn-direct" class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
         <button id="btn-card" class="btn-secondary" onclick="showCard()" style="display:none">🪪 ギルドカード</button>
+        <button id="btn-love" class="btn-secondary" onclick="showLove()" style="display:none">💘 恋愛査定所</button>
         <button id="btn-dex" class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
         <p id="login-line" class="note" style="display:none; text-align:center; margin:10px 0 0;"></p>
         <button id="btn-login" class="btn-secondary" style="display:none" onclick="showLogin()">🔑 ログイン</button>
@@ -344,6 +345,16 @@
         <button id="lgo" type="button">ログイン</button>
         <button id="lguest" type="button" class="btn-secondary" style="display:none">ログインせずに使う</button>
         <p class="note">同じ ID で使える端末の数には、上限があります。</p>
+    </div>
+
+    <!-- 恋愛査定所（FEATURES.love）：好きになりやすい職種 -->
+    <div id="screen-love" class="screen">
+        <h3>💘 恋愛査定所</h3>
+        <p class="note" style="margin:0 0 8px;">自分のタイプから、好きになりやすい相手を査定します。ギルドの娯楽査定なので、当たりません。入口は軽く、結論は本人同士で。</p>
+        <label for="love-type" style="font-size:0.85rem; color:var(--text-sub);">あなたのタイプ</label>
+        <select id="love-type" onchange="renderLove()"></select>
+        <div id="love-out"></div>
+        <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
     </div>
 
     <!-- ギルドカード（図鑑・庭・称号・絆を1画面に集めたマイページ） -->
@@ -537,6 +548,7 @@
             <p><strong>ペア:</strong> <span id="res-pair"></span></p>
             <p><strong>シチュエーション:</strong> <span id="res-situation"></span></p>
             <p><strong>限界会話時間:</strong> <span id="res-time" style="color: var(--danger-color); font-weight: bold;"></span></p>
+            <p id="res-bond-row" style="display:none;"><strong>絆ボーナス:</strong> <span id="res-bond"></span></p>
             <p id="res-rank-row" style="display:none;"><strong>査定ランク:</strong> <span id="res-rank"></span></p>
             <p><strong>ブラック解説:</strong><br><span id="res-comment" style="line-height: 1.6;"></span></p>
             <p id="res-mirror" class="note" style="display:none; color:#fbbf24;"></p>
@@ -872,7 +884,7 @@
         function trackFor(id) {
             if (id === "screen-quiz" || id === "screen-scene" || id === "screen-profile") return "quiz";
             if (id === "screen-opening") return openingOn ? "opening" : null;   // 最初のタッチで音が解禁されてから流す
-            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card") return "menu";
+            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love") return "menu";
             if (id === "screen-compat" || id === "screen-rank") return "compat";
             if (id === "screen-result") return "verdict";
             if (id === "screen-my-result") return resultOk ? resultKey : null;
@@ -1722,9 +1734,9 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-02b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-03a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -1743,6 +1755,7 @@
         BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
         GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [2, "ブロンズ冒険者", "🥉"], [4, "シルバー冒険者", "🥈"], [7, "ゴールド冒険者", "🥇"], [10, "プラチナ冒険者", "💎"], [13, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（得た称号の数がこの数以上で、そのランク）
         COMPAT_RANKS: [[58, "S", "奇跡の相性"], [44, "A", "戦友"], [34, "B", "安定の相棒"], [23, "C", "普通に楽しい"], [12, "D", "要・特効薬"], [0, "E", "危険域"]],   // 査定ランク：通常の酒場に換算した限界会話時間（分）がこの数以上でそのランク
+        BOND_BONUS: [0, 2, 5, 9, 14],   // 絆ボーナス：絆レベル1〜5での、限界会話時間の加算（分）
         CARD_BOND_ROWS: 5,   // ギルドカード：絆の高いペアを何組まで出すか
         BOND_NAMES: ["顔見知り", "酒場仲間", "パーティ仲間", "背中を預ける相棒", "魂の盟友"]   // 絆レベル1〜5の呼び名
     };
@@ -2024,7 +2037,7 @@
         e.done = e.done.filter(x => x !== c.m.id); e.done.push(c.m.id); if (e.done.length > 200) e.done.shift();
         saveState(); c.claimed = true;
         const after = bondLevel(e.xp);
-        drawMission(after > before ? `🎉 絆レベルアップ！ Lv${after}「${TB_CONFIG.BOND_NAMES[after - 1]}」` : `✅ 達成！ 絆 +${c.m.xp}`);
+        drawMission(after > before ? `🎉 絆レベルアップ！ Lv${after}「${TB_CONFIG.BOND_NAMES[after - 1]}」` + (featureOn('bonus') && TB_CONFIG.BOND_BONUS[after - 1] ? `　次の査定から、限界会話時間 +${TB_CONFIG.BOND_BONUS[after - 1]}分` : '') : `✅ 達成！ 絆 +${c.m.xp}`);
         try { SFX.tap(2); } catch (er) {}
     }
     function missionNext() {
@@ -2073,7 +2086,7 @@
             const t = k.split("|"), xp = state.bond[k].xp, lv = bondLevel(xp), L = TB_CONFIG.BOND_LEVELS.length;
             const b = document.createElement('button'); b.className = 'btn-secondary'; b.style.cssText = 'text-align:left; white-space:normal; margin-top:6px;';
             b.appendChild(mk('div', `${t[0]}（${nm(t[0])}） × ${t[1]}（${nm(t[1])}）`, 'font-weight:bold; font-size:0.9rem;'));
-            b.appendChild(mk('div', `Lv${lv}「${TB_CONFIG.BOND_NAMES[lv - 1]}」 ${"★".repeat(lv)}${"☆".repeat(L - lv)}（${xp}点）`, 'font-size:0.85rem;'));
+            b.appendChild(mk('div', `Lv${lv}「${TB_CONFIG.BOND_NAMES[lv - 1]}」 ${"★".repeat(lv)}${"☆".repeat(L - lv)}（${xp}点）` + (featureOn('bonus') && TB_CONFIG.BOND_BONUS[lv - 1] ? `　限界会話時間 +${TB_CONFIG.BOND_BONUS[lv - 1]}分` : ''), 'font-size:0.85rem;'));
             b.onclick = () => cardPair(k); bl.appendChild(b);
         });
         const tl = document.getElementById('gc-titles'); tl.innerHTML = '';
@@ -2123,6 +2136,50 @@
         const a = document.getElementById('typeA').value, cur = document.getElementById('typeB').value;
         const pool = ALL_TYPES.filter(t => t !== cur); document.getElementById('typeB').value = pool[Math.floor(Math.random() * pool.length)];
         fetchCompatibility();
+    }
+    // ---------- 恋愛査定所：好きになりやすい職種（FEATURES.love） ----------
+    // 設計仮説（娯楽）：土台（S/N・T/F＝世界の見方と価値観）が近く、刺激（E/I・J/P＝外向性と生活リズム）が違う相手に惹かれやすい
+    const FLIP_LETTER = { E: "I", I: "E", S: "N", N: "S", T: "F", F: "T", J: "P", P: "J" };
+    function flipAxes(t, idx) { return t.split("").map((c, i) => idx.indexOf(i) >= 0 ? FLIP_LETTER[c] : c).join(""); }
+    function loveTargets(me) {   // 惹かれやすい相手TOP3（惹かれ度の高い順）と、眼中に入りにくい相手
+        const top = [{ t: flipAxes(me, [0, 3]), kind: "both", stars: 5 }, { t: flipAxes(me, [0]), kind: "ei", stars: 4 }, { t: flipAxes(me, [3]), kind: "jp", stars: 4 }];
+        if (hashStr(me) % 2) { const x = top[1]; top[1] = top[2]; top[2] = x; }   // 同点の2人は、タイプごとに固定の順
+        return { top, far: { t: flipAxes(me, [1, 2]), kind: "far", stars: 1 } };
+    }
+    const LOVE_TAIL = {
+        both: "世界の見方も価値観も近いのに、生活のリズムだけは正反対。だから、退屈しない。",
+        ei: "世界の見方も価値観も近い。社交の温度だけ違うので、会話のペースが補い合える。",
+        jp: "考え方は近いのに、段取りだけが違う。相手の流儀が、いちばん新鮮に映る。",
+        far: "世界の見方も価値観も、まるで違う。最初は噛み合わない。ただし、噛み合った日は事件になる。"
+    };
+    function loveReason(x, kind) {
+        const nm = (characters[x] || DEFAULT_CHARACTERS[x]).name, act = TALK[x][0];
+        return (kind === "far" ? `${nm}の「${act}」ところが、最初は理解できない。` : `${nm}の「${act}」ところに、つい目が行く。`) + LOVE_TAIL[kind];
+    }
+    function loveTry(me, x) { document.getElementById('typeA').value = me; document.getElementById('typeB').value = x; showScreen('screen-compat'); }
+    function showLove() {
+        const sel = document.getElementById('love-type');
+        if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel.appendChild(o); });
+        sel.value = topMine() || ALL_TYPES[0];
+        renderLove(); showScreen('screen-love');
+    }
+    function renderLove() {
+        const me = document.getElementById('love-type').value, out = document.getElementById('love-out'); out.innerHTML = '';
+        const nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const card = (x, kind, stars, head) => {
+            const d = document.createElement('div'); d.className = 'result-box'; d.style.marginTop = '8px';
+            d.appendChild(mk('div', `${head}　${"★".repeat(stars)}${"☆".repeat(5 - stars)}`, 'font-size:0.85rem; color:#fbbf24;'));
+            d.appendChild(mk('div', `${x}（${nm(x)}）`, 'font-weight:bold; margin:2px 0 6px;'));
+            d.appendChild(mk('div', loveReason(x, kind), 'line-height:1.7; font-size:0.92rem;'));
+            const b = mk('button', `👥 ${x}との相性を測る`); b.className = 'btn-secondary'; b.style.marginTop = '8px'; b.onclick = () => loveTry(me, x); d.appendChild(b);
+            return d;
+        };
+        const tg = loveTargets(me);
+        out.appendChild(mk('h3', '💞 好きになりやすい相手', 'margin-top:14px;'));
+        tg.top.forEach((c, i) => out.appendChild(card(c.t, c.kind, c.stars, `第${i + 1}位　惹かれ度`)));
+        out.appendChild(mk('h3', '🙈 眼中に入りにくい相手', 'margin-top:18px;'));
+        out.appendChild(card(tg.far.t, tg.far.kind, tg.far.stars, '惹かれ度'));
     }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
@@ -2181,7 +2238,8 @@
             const on = featureOn('dungeon');
             document.getElementById('btn-dungeon').style.display = on ? '' : 'none';
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
-            document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
+            document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';
+            document.getElementById('btn-love').style.display = featureOn('love') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
             // 初回導線（guide）：まだ診断していない人には、診断と直接相性だけを見せ、ほかは診断後に解放する
@@ -2190,8 +2248,8 @@
             const gb = document.getElementById('guide-box'); gb.style.display = (first && !inv) ? '' : 'none';
             document.getElementById('btn-dex').style.display = first ? 'none' : '';   // 図鑑は初回だけ隠す（診断後は元に戻す）
             if (first) {
-                ['btn-garden', 'btn-card', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
-                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); un.push('冒険者図鑑・称号');
+                ['btn-garden', 'btn-card', 'btn-love', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); if (featureOn('love')) un.push('恋愛査定所'); un.push('冒険者図鑑・称号');
                 document.getElementById('guide-text').textContent = `ようこそ、冒険者さん。まずは、あなたのギルド職種を判定しましょう。診断が終わると、${un.join('・')}が解放されます。`;
             }
         } catch (e) { /* 画面の準備前は何もしない */ }
@@ -2863,6 +2921,11 @@
 
         currentLimit = Number(data.limit_minutes) || 15;
         adUsed = false;
+        // 絆ボーナス（bonus）：絆を育てたペアは、限界会話時間が伸びる（査定ランクは変えない）
+        const bk = state.bond[pairKeyOf(typeA, typeB)], blv = bk && bk.xp > 0 ? bondLevel(bk.xp) : 0, bbonus = (featureOn('bonus') && blv) ? (TB_CONFIG.BOND_BONUS[blv - 1] || 0) : 0;
+        currentLimit += bbonus;
+        const brow = document.getElementById('res-bond-row'); brow.style.display = bbonus > 0 ? '' : 'none';
+        if (bbonus > 0) document.getElementById('res-bond').textContent = `+${bbonus}分（絆Lv${blv}「${TB_CONFIG.BOND_NAMES[blv - 1]}」）`;
 
         const nameA = characters[typeA] ? characters[typeA].name : "";
         const nameB = characters[typeB] ? characters[typeB].name : "";
