@@ -312,6 +312,7 @@
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
         <button id="btn-card" class="btn-secondary" onclick="showCard()" style="display:none">🪪 ギルドカード</button>
         <button id="btn-love" class="btn-secondary" onclick="showLove()" style="display:none">💘 恋愛査定所</button>
+        <button id="btn-manual" class="btn-secondary" onclick="showManual()" style="display:none">📘 取扱説明書</button>
         <button id="btn-dex" class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
         <p id="login-line" class="note" style="display:none; text-align:center; margin:10px 0 0;"></p>
         <button id="btn-login" class="btn-secondary" style="display:none" onclick="showLogin()">🔑 ログイン</button>
@@ -345,6 +346,23 @@
         <button id="lgo" type="button">ログイン</button>
         <button id="lguest" type="button" class="btn-secondary" style="display:none">ログインせずに使う</button>
         <p class="note">同じ ID で使える端末の数には、上限があります。</p>
+    </div>
+
+    <!-- 取扱説明書（FEATURES.manual）：冒険者版／恋人版 -->
+    <div id="screen-manual" class="screen">
+        <h3>📘 取扱説明書</h3>
+        <p class="note" style="margin:0 0 8px;">タイプを選ぶと、その人の取扱説明書が読めます。自分用にも、友達用にも。ギルドの娯楽査定です。入口は軽く、結論は本人同士で。</p>
+        <label for="mn-type" style="font-size:0.85rem; color:var(--text-sub);">タイプ</label>
+        <select id="mn-type" onchange="renderManual()"></select>
+        <div style="display:flex; gap:6px; margin:8px 0;">
+            <button id="mn-tab-g" style="flex:1; margin:0;" onclick="setManualMode('g')">冒険者版</button>
+            <button id="mn-tab-l" class="btn-secondary" style="flex:1; margin:0;" onclick="setManualMode('l')">恋人版</button>
+        </div>
+        <div id="mn-doc" class="rp"></div>
+        <button style="background:#d97706;" onclick="shareCard('manual')">📤 取扱説明書をシェア（画像）</button>
+        <button class="btn-secondary" onclick="window.open(xUrl('manual'),'_blank')">𝕏 に文章だけ投稿</button>
+        <button id="mn-love" class="btn-secondary" onclick="showLove(document.getElementById('mn-type').value)" style="display:none">💘 このタイプの「好きになりやすい相手」を見る</button>
+        <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
     </div>
 
     <!-- 恋愛査定所（FEATURES.love）：好きになりやすい職種 -->
@@ -493,6 +511,7 @@
             <div id="rp-more" style="display:none;">
                 <button class="btn-secondary" onclick="mirrorCompat()">🪞 鏡像とのブラック相性を測る</button>
                 <button class="btn-secondary" onclick="openRanking('screen-my-result', myCalculatedType)">🏆 相性ベスト3／ワースト3を見る</button>
+                <button id="rp-manual" class="btn-secondary" onclick="showManual(myCalculatedType)" style="display:none">📘 取扱説明書を見る</button>
                 <button class="btn-secondary" onclick="showDex()">📖 冒険者図鑑を見る</button>
                 <button class="btn-secondary" onclick="window.open(xUrl('my'),'_blank')">𝕏 に文章だけ投稿</button>
             </div>
@@ -884,7 +903,7 @@
         function trackFor(id) {
             if (id === "screen-quiz" || id === "screen-scene" || id === "screen-profile") return "quiz";
             if (id === "screen-opening") return openingOn ? "opening" : null;   // 最初のタッチで音が解禁されてから流す
-            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love") return "menu";
+            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love" || id === "screen-manual") return "menu";
             if (id === "screen-compat" || id === "screen-rank") return "compat";
             if (id === "screen-result") return "verdict";
             if (id === "screen-my-result") return resultOk ? resultKey : null;
@@ -1483,6 +1502,20 @@
             const LIM = 1262;   // これより下に文字を置かない（下の #TALKBURST と重ならないように）
             if (d.saying && yy <= LIM) { g.font = `bold 34px ${F}`; g.fillStyle = "#ffffff"; yy = wrapText(g, `口癖「${d.saying}」`, W / 2, yy, 900, 40, yy + 40 <= LIM ? 2 : 1) + 2; }
             if (d.weak && yy <= LIM) { g.font = `32px ${F}`; g.fillStyle = "#ff9b9b"; wrapText(g, `弱点：${d.weak}`, W / 2, yy, 900, 42, 1); }
+        } else if (kind === "manual") {
+            const d = shareData.manual, PH = 250, lover = d.mode === "l", hh = PH - 60, hw = Math.round(hh * 160 / 220);   // 帽子が枠の上にはみ出さない大きさ
+            cardBase(g, W, H, PH);
+            g.drawImage(await svgToImage(heroSvg(d.cfg, 0, "idle", false)), 130, Math.round(PH + 104 - 0.897 * hh), hw, hh);
+            g.textAlign = "left"; g.fillStyle = "#3a2d4f"; g.font = `bold 40px ${F}`; g.fillText(lover ? "恋人取扱説明書" : "冒険者取扱説明書", 300, 250);
+            let nf = 46; g.font = `bold ${nf}px ${F}`; while (nf > 28 && g.measureText(d.name).width > 640) { nf -= 2; g.font = `bold ${nf}px ${F}`; }
+            g.fillStyle = "#1a1a24"; g.fillText(d.name, 300, 310);
+            g.font = `28px ${F}`; g.fillStyle = "#6a5a4a"; g.fillText(`型番 ${d.t}　／　製造元 異世界ギルド`, 300, 360);
+            const L = manualCardLayout(g, d.items, F); let y = 180 + PH + 60;
+            d.items.forEach(it => {
+                g.font = `bold ${Math.round(L.fs * 1.0)}px ${F}`; g.fillStyle = lover ? "#ff9bc2" : "#ffd34e"; g.fillText(it[0], 90, y); y += Math.round(L.fs * 1.35);
+                g.font = `${L.fs}px ${F}`; g.fillStyle = "#ffffff"; y = wrapText(g, it[1], 90, y, 900, L.lh, 4) + 16 - 0;
+            });
+            g.textAlign = "center"; g.fillStyle = "#8888a0"; g.font = `22px ${F}`; g.fillText("※ ギルドの娯楽査定です", W / 2, 1268);
         } else {
             const d = shareData.compat;
             cardBase(g, W, H, 540);
@@ -1505,6 +1538,7 @@
         return c;
     }
     function shareText(kind) {
+        if (kind === "manual") { const d = shareData.manual; return d ? `「${d.name}」の${d.mode === "l" ? "恋人" : "冒険者"}取扱説明書です。ご使用前に、お読みください。 ${HASH}` : HASH; }
         if (kind === "my") { const d = shareData.my; return d ? `私は「${d.title}」でした！ ${HASH}` : HASH; }
         const d = shareData.compat; return d ? `${d.nameA}と${d.nameB}の限界会話時間は${currentLimit}分でした… ${HASH}` : HASH;
     }
@@ -1720,6 +1754,7 @@
         if (g('my-edge-row').style.display !== 'none' && txt('my-edge')) add('🌗 揺らぎの称号', txt('my-edge'));
         g('rp-newtitle').textContent = txt('my-newtitle');
         g('rp-more').style.display = 'none'; g('rp-more-btn').textContent = '▼ もっと見る';
+        g('rp-manual').style.display = featureOn('manual') ? '' : 'none';
     }
     function goToCompatWithMyType() {
         if (inviteMode && inviteFrom) {   // 招待から来た人：Aに誘った人、Bに自分
@@ -1734,9 +1769,9 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-03a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-03b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -2157,10 +2192,10 @@
         return (kind === "far" ? `${nm}の「${act}」ところが、最初は理解できない。` : `${nm}の「${act}」ところに、つい目が行く。`) + LOVE_TAIL[kind];
     }
     function loveTry(me, x) { document.getElementById('typeA').value = me; document.getElementById('typeB').value = x; showScreen('screen-compat'); }
-    function showLove() {
+    function showLove(t) {
         const sel = document.getElementById('love-type');
         if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel.appendChild(o); });
-        sel.value = topMine() || ALL_TYPES[0];
+        sel.value = t || topMine() || ALL_TYPES[0];
         renderLove(); showScreen('screen-love');
     }
     function renderLove() {
@@ -2180,6 +2215,56 @@
         tg.top.forEach((c, i) => out.appendChild(card(c.t, c.kind, c.stars, `第${i + 1}位　惹かれ度`)));
         out.appendChild(mk('h3', '🙈 眼中に入りにくい相手', 'margin-top:18px;'));
         out.appendChild(card(tg.far.t, tg.far.kind, tg.far.stars, '惹かれ度'));
+        if (featureOn('manual')) { const mb = mk('button', '📘 このタイプの恋人取扱説明書を読む'); mb.className = 'btn-secondary'; mb.onclick = () => showManual(me, 'l'); out.appendChild(mb); }
+    }
+    // ---------- 取扱説明書（FEATURES.manual）：冒険者版（6項目）／恋人版（4項目）。文体は家電の説明書 ----------
+    const MANUAL_G = ["① 起動のコツ", "② 省エネモードのサイン", "③ 禁止事項", "④ 機嫌の直し方", "⑤ 愛情表現の読み方", "⑥ 長く付き合うコツ"];
+    const MANUAL_L = ["① 好意のサイン", "② デートの勝ち筋", "③ 喧嘩の火種", "④ 仲直りの合言葉（効く一言）"];
+    const MANUAL = {"INTJ": {"g": ["結論から話しかけてください。前置きは、省電力のため自動でスキップされます。", "返事が「なるほど」だけになり、目が遠くの計画を見始めたら、残量わずかです。", "「とりあえず雑談で」という指示。ゴールが見えず、本体が固まります。", "一人で考える時間を30分ください。戻ってくると、解決策つきで再起動します。", "「想定の範囲内です」は、あなたの話をちゃんと分析済み、という意味です。", "「今日の目的は雑談です」と先に宣言すると、安定して動作します。"], "l": ["相手の好みを三手先まで調べ、気づけば予約まで済んでいる。愛は、計画で表されます。", "目的と所要時間を、先に共有する。「何も決めない散歩」は、本体が少し不安になります。", "感情の相談に、解決策で返してしまう。正しいのに刺さるのが、厄介です。", "「解決策はいらない、聞いてほしい」。この一言で、軍師は剣を置きます。"]}, "INTP": {"g": ["「これ、どう思う？」と疑問形で話しかけてください。質問を受けると、自動で起動します。", "目の焦点が合わず、「定義による」を連発し始めたら、残量わずかです。", "「細かいことはいいから」。細かいことこそ、この本体の燃料です。", "好きな話題をひとつ振ってください。三時間後、機嫌は直り、説明書が増えます。", "調べたことを共有してくれるのは、最上級の信頼のしるしです。", "返事の期限を先に決めてください。期限がないと、調査は永遠に続きます。"], "l": ["自分の研究テーマを、あなたに説明してくる。理解されなくても、話したいのはあなたです。", "書店・博物館・図書館が安定。会話が途切れても、同じ展示を見ているだけで成立します。", "感情の話に「定義」を求めてしまう。「愛とは何か」から始めると、夜が明けます。", "「結論は明日でいい。今日は隣にいて」。調査は、明日再開できます。"]}, "ENTJ": {"g": ["「結論から、三行で」と添えて話しかけてください。起動が早まります。", "予定が増え続け、睡眠の欄だけが消えたら、残量わずかです。", "「どっちでもいい」「みんなで決めよう」だけの会議。進行を始める音がします。", "役割と期限をひとつ渡してください。任された瞬間に、機嫌が上がります。", "厳しい指摘は、信頼の証。何も言われなくなったら、むしろ警戒してください。", "一日一回、「今日は決めない時間」を作ると、周りの寿命が延びます。"], "l": ["相手の予定と悩みを把握し、気づけば解決プランが届く。愛は、タスクの形で届きます。", "店選びと時間配分は任せて正解。ただし、帰り際に「次回の予定」まで決められます。", "議長のつもりで、相手を追い詰める。正論の弾が、全部あなたに当たります。", "「今日は議題がない。ただ会いたかった」。総大将は、武装を解きます。"]}, "ENTP": {"g": ["「それ、成立すると思う？」と挑発気味に話しかけてください。反応速度が上がります。", "反論が出なくなり、「そうだね」を連発したら、本体はもう帰宅しています。", "「前例がこうだから」「みんなそうしてる」。反対側に回る準備が始まります。", "新しい企みを提供してください。三分で機嫌が直り、四分で話が脱線します。", "本気で反論してくるのは、あなたを対等な相手として認めている証拠です。", "勝敗をつけない議論の場を、月に一回。友達が減る速度が落ちます。"], "l": ["反論が、あなたにだけ妙にやさしい。意見を最後まで、真剣に聞いてくれます。", "予定が決まりすぎていない場所へ。途中の寄り道が、いちばん楽しい本体です。", "「逆に、こう考えたら？」で反対側に回ってしまう。正しくても、今は味方が欲しかった。", "「今日は反論しなくていい。味方になって」。レア機能が発動します。"]}, "INFJ": {"g": ["「今、無理してない？」と、先に裏側を言葉にしてください。安心して起動します。", "「いや、大丈夫…」の語尾が下がったら、大丈夫ではありません。", "本音を隠した愛想笑い。見抜かれた上で、静かに距離を取られます。", "何も言わずに、温かい飲み物を置いてください。察しには、察しで返すのが最適解です。", "「あなたのことを考えていた」は、一週間前から考えていた可能性があります。", "週に一度、予定のない夜を。察しすぎた情報が、ゆっくり沈殿します。"], "l": ["話していないことまで、なぜか知っている。察して、先に動いて、黙って待っています。", "静かで人が少なく、話が深くなる場所へ。「どうでもいい話」が、実は大事な話になります。", "傷ついたことを言わずに、静かに閉じてしまう。伝えたつもりが、伝わっていません。", "「察しなくていいから、言って」。この許可で、本音の栓が開きます。"]}, "INFP": {"g": ["「あなたはどう感じた？」と、気持ちから聞いてください。静かに起動音が鳴ります。", "返信が短くなり、世界観の説明が止まったら、内側の部屋に籠っています。", "数字だけの評価、一般論の押しつけ。「それ、なんか違う」が静かに増えます。", "好きな音楽や物語を、そっと共有してください。こっそり充電されます。", "自分の創作や世界観を見せてくれたら、心の鍵を渡された状態です。", "小さな一歩を、一緒に踏み出してあげてください。理想は壮大なまま、実行が進みます。"], "l": ["あなたの好きなものを静かに覚えていて、世界に一つの贈り物が届くことがあります。", "映画・展示・夕焼けなど、感動できる場所へ。感想戦が長いので、予定は空けておいてください。", "「なんか違う」とだけ言って、理由は後日、手紙で届く。", "「ゆっくりでいい。待てるから」。急かさないことが、いちばん効く修理です。"]}, "ENFJ": {"g": ["「今日、どうだった？」と話しかけてください。聞く側に回る前に、まず聞かれる側へ。", "笑顔が増えて「大丈夫！」が早口になったら、倒れる三日前です。", "感謝のない頼み事。「やって当然」の空気で、静かに摩耗します。", "「ありがとう」を理由つきで伝えてください。充電が倍速になります。", "あなたの変化に最初に気づくのは、たいていこの人です。見られている安心を、受け取ってください。", "「あなたは何がしたい？」と聞き返してください。自分の欲しいものを、忘れている可能性があります。"], "l": ["あなたの小さな変化（髪型・声・疲れ）に、真っ先に気づく。", "あなたの好みに合わせすぎて、自分の希望を言い忘れる。「今日はあなたが選んでいいよ」と、先に言ってあげてください。", "「こんなにしたのに」が、心の中に静かに溜まっていく。", "「今日は私が世話をする番」。勇者は、そこで剣を下ろせます。"]}, "ENFP": {"g": ["「ねえ、これ見て！」と、新しい物から話しかけてください。起動音は、たいてい大きいです。", "話の途中で「あ、でも」が増え、ワクワクが消えたら、電池切れです。", "同じ話の繰り返し、細かすぎる手順の説明。魂が先に帰宅します。", "新しい場所・新しい人・新しい企画。三分で機嫌が直り、五分で別の計画が始まります。", "あなたの話を、三つ前の話題とつなげてくれたら、ちゃんと聞いている証拠です。", "「終わらせる係」を、そっと分担してください。始める力は、無限にあります。"], "l": ["あなたの話に、いちばんワクワクして聞き入る。翌週には、みんなにあなたを自慢している。", "予定は半分だけ決める。残り半分は気分で。偶然のほうが、思い出になります。", "連絡が途切れて「飽きた？」と思わせる。実際は、別の企画に没頭中なだけです。", "「あなたが一番だよ」。態度でなく、言葉で。本体は、言葉の充電を待っています。"]}, "ISTJ": {"g": ["予定と目的を、先にメッセージで。口頭だけだと、記憶が日付つきで参照されます。", "「前にも言いましたよね」が出たら、静かな怒りの黄ランプです。", "直前の予定変更。頭が真っ白になり、再起動を要求されます。", "約束を守ってください。それだけで、ほぼ全回復します。", "覚えていてくれること、約束を守ること。それが、この本体の愛情表現です。", "「予定外」は、せめて前日に。柔軟な対応力は、事前通知で発揮されます。"], "l": ["あなたの誕生日・約束・好きな食べ物を、日付つきで覚えている。", "事前に行き先と時間を共有する。予定通りに進むと、驚くほど機嫌が良いです。", "「前にも言いましたよね」と、過去の記録を提示してしまう。事実でも、心には刺さります。", "「ちゃんと覚えててくれたの、知ってるよ」。事実に基づく感謝が、いちばん効きます。"]}, "ISFJ": {"g": ["「無理のない範囲で」と、断れる余白を付けてお願いしてください。", "「大丈夫、やっておくよ」が三回続いたら、大丈夫ではありません。", "感謝のない依頼の連発。静かに全部引き受けて、静かに限界が来ます。", "「ありがとう」を具体的に。「あのお茶、助かった」で、一晩回復します。", "さりげない気配り（お茶・メモ・先回り）は、全部愛情表現です。気づくだけで、効きます。", "「断ってもいいんだよ」と、先に許可を。断る練習に、付き合ってあげてください。"], "l": ["あなたの好みの飲み物を、何も言わずに用意している。気づくと、生活が整っている。", "相手の希望を優先して、自分の希望は言わない。「今日は、あなたの行きたい場所は？」と聞いてあげてください。", "不満を飲み込み続けて、ある日突然、静かに去っていく。爆発ではなく、フェードアウトに注意です。", "「いつも当たり前にしてごめん。ありがとう」。この一言で、聖騎士は泣きます。"]}, "ESTJ": {"g": ["「確認です。期限と担当は？」の形で話しかけてください。起動が最速です。", "声が大きくなり、チェックリストが増えたら、焦りのサインです。", "「たぶん」「そのうち」「なんとなく」。三連続で、説教モードが起動します。", "任せたことを、きちんと完了して報告してください。報告だけで、機嫌が直ります。", "厳しい言い方は、心配の裏返し。「ちゃんとしろ」は、「大切だから」の意味です。", "雑談の最中は、「今は議題がない時間です」と宣言してください。隊長が休めます。"], "l": ["あなたの体調・予定・財布の中身まで、管理しようとする。愛は、見張りの形で届きます。", "計画と予約は隊長に任せて正解。ただし、遅刻には厳しいので、五分前行動で。", "「ちゃんとして」が、愛なのか指示なのか、相手に伝わっていない。", "「あなたのやり方に、ちゃんと救われてる」。認められた隊長は、驚くほど柔らかくなります。"]}, "ESFJ": {"g": ["「最近どう？」と、近況から話しかけてください。話題が三十分、自動で増殖します。", "「私、何かした？」が出たら、不安メーターが限界です。", "ひとりだけ置いていく空気、既読スルー。全部、自分のせいとして処理されます。", "「あなたのおかげで楽しかった」と伝えてください。幹事の努力が報われます。", "誘われるのは、好かれている証拠です。断る時は、理由と代案を添えてください。", "「幹事、今日は私がやるよ」と交代を申し出てください。世界が優しく見えます。"], "l": ["あなたの友達まで含めて、予定に組み込んでくる。愛は、スケジュール帳にあふれています。", "ふたりきりでも「みんなで行こう」が出る。たまには、「今日はふたりだけがいい」と言ってあげてください。", "あなたの機嫌が悪いのを、全部自分のせいだと受け取る。無言が、いちばん効きます。", "「何も悪くないよ。あなたがいてくれて助かってる」。この一言で、不安がほどけます。"]}, "ISTP": {"g": ["「これ、どう直す？」と、具体的な困りごとから話しかけてください。静かに起動します。", "返事が「ああ」「まあ」だけになったら、すでに省エネモードです。", "感情の説明会、長い前置き。聞きながら、道具を見つめ始めます。", "一人の作業時間を、そっと確保してください。壊れた物を直すと、機嫌も直ります。", "言葉より行動で示します。黙って直してくれた物が、愛情表現です。", "質問は、短く具体的に。「どう思う？」より、「A案とB案、どっち？」。"], "l": ["何も言わずに、あなたの壊れた物を直している。それが、いちばん雄弁な愛の言葉です。", "体を動かす・何かを作る・一緒に何かを見る。喋らなくても成立する場所が、最適です。", "説明が必要な場面で黙る。黙ったまま、問題が自然に消えると期待しています。（消えません）", "「責めてない。ただ、教えてほしい」。説明の圧が下がると、少しだけ口が開きます。"]}, "ISFP": {"g": ["「これ、きれいだと思わない？」と、感覚から話しかけてください。起動の速度が違います。", "返事が遅くなり、景色ばかり見ていたら、内側で調整中です。", "分刻みの予定、急かす言葉。フリーズして、窓の外の猫を探し始めます。", "好きな場所で、好きな音楽を流してください。何も言わなくても、機嫌が戻ります。", "気に入った物を、そっと渡してくれたら、それは最大級の好意です。", "選択肢は二つまでに絞ってください。三つ以上あると、永遠に揺れます。"], "l": ["景色・音楽・小さな物を、あなたに見せたがる。言葉にできない愛を、物で伝えています。", "予定は決めすぎない。気になる路地、気になるカフェ、気になる猫。寄り道がメインコースです。", "傷ついたことを言葉にできず、そっと距離を取る。「なんとなく」の裏に、ちゃんと理由があります。", "「話したくなったら、いつでもいいよ」。待っている姿勢だけで、扉が少し開きます。"]}, "ESTP": {"g": ["「今から行ける？」と、行動の誘いで話しかけてください。反応がいちばん速いです。", "動きが止まり、スマホばかり見ていたら、退屈で電池切れ寸前です。", "長い説明、前置き、会議。「で、何するの？」が三回出ます。", "体を動かす・何か食べる・何か勝負する。即効で機嫌が直ります。", "ふざけながら見せる優しさが、本音です。冗談の裏に、気づいてあげてください。", "計画は「大枠だけ」を共有してください。詳細は、現場で勝手に調整されます。"], "l": ["急に連れ出してくる。「今から行こう」の一言が、最大級の愛情表現です。", "アクティブで、初めての場所で、ちょっとした冒険。予定通りには、進みません。", "話し合いより先に、行動で解決しようとする。「まあ、いいじゃん」で流されると、傷が残ります。", "「ちゃんと話したい。五分だけ」。時間を区切ると、商人が席に座ります。"]}, "ESFP": {"g": ["「これ、食べに行こう！」と、楽しいことから話しかけてください。起動音は、たいてい笑い声です。", "笑い声が小さくなり、静かになったら、本当に疲れています。", "盛り上がりの足りない空気、重い話題の長時間運転。魂が先に帰ります。", "楽しい場所へ連れ出してください。三十分で、元の明るさが戻ります。", "笑わせるのは愛情です。ツッコミを返すだけで、満タンに近づきます。", "帰る時間を、先に決めておいてください。楽しすぎて、帰宅を忘れます。"], "l": ["あなたの笑顔を見るために、全力でふざける。ふざけた分だけ、本気です。", "おいしい物・音楽・人が多い場所。「楽しい」が最優先で、財布は後回しです。", "重い話から、笑いで逃げてしまう。ふざけたつもりが、相手には「向き合ってもらえない」と聞こえます。", "「まじめな話を、一緒にしよう」。深刻にならないよう、お菓子を用意してください。"]}};
+    let manualMode = "g";
+    function manualItems(t, mode) {
+        const m = MANUAL[t] || MANUAL.INTJ, labels = mode === "l" ? MANUAL_L : MANUAL_G, texts = mode === "l" ? m.l : m.g;
+        return labels.map((lb, i) => [lb, texts[i] || ""]);
+    }
+    function setManualMode(m) { manualMode = m; renderManual(); }
+    function showManual(t, mode) {
+        const sel = document.getElementById('mn-type');
+        if (!sel.options.length) ALL_TYPES.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = `${x}（${(characters[x] || DEFAULT_CHARACTERS[x]).name}）`; sel.appendChild(o); });
+        sel.value = t || topMine() || ALL_TYPES[0];
+        manualMode = mode || "g";
+        renderManual(); showScreen('screen-manual');
+    }
+    function renderManual() {
+        const t = document.getElementById('mn-type').value, nm = (characters[t] || DEFAULT_CHARACTERS[t]).name, items = manualItems(t, manualMode);
+        const doc = document.getElementById('mn-doc'); doc.innerHTML = '';
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const lover = manualMode === "l";
+        document.getElementById('mn-tab-g').className = lover ? 'btn-secondary' : ''; document.getElementById('mn-tab-l').className = lover ? '' : 'btn-secondary';
+        const head = document.createElement('div'); head.className = 'rp-head';
+        head.appendChild(mk('span', lover ? '📘 恋人取扱説明書' : '📘 冒険者取扱説明書')); head.appendChild(mk('span', `型番 ${t}`)); doc.appendChild(head);
+        const top = document.createElement('div'); top.style.cssText = 'display:flex; align-items:center; gap:10px;';
+        const hero = document.createElement('div'); hero.style.cssText = 'flex:0 0 72px;';
+        hero.innerHTML = heroSvg({ t, aura: LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null }, 0, "idle", false);
+        const sv = hero.querySelector('svg'); if (sv) { sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:72px; height:auto; display:block;'; }
+        top.appendChild(hero);
+        const ti = document.createElement('div'); ti.style.cssText = 'min-width:0;';
+        ti.appendChild(mk('div', nm, 'font-weight:bold; font-size:1.05rem; color:#fbbf24; overflow-wrap:anywhere;'));
+        ti.appendChild(mk('div', '製造元：異世界ギルド　／　ご使用前に、必ずお読みください', 'font-size:0.74rem; color:var(--text-sub); margin-top:2px;'));
+        top.appendChild(ti); doc.appendChild(top);
+        items.forEach(it => { const c = document.createElement('div'); c.className = 'rp-card'; c.style.marginTop = '8px'; c.style.borderLeftColor = lover ? '#ec4899' : '#d97706';
+            const b = document.createElement('b'); b.textContent = it[0]; c.appendChild(b); c.appendChild(document.createTextNode(it[1])); doc.appendChild(c); });
+        doc.appendChild(mk('p', '※ ギルドの娯楽査定です。実際の個人差・体調・気分を保証するものではありません。', 'font-size:0.72rem; color:var(--text-sub); margin:10px 0 0;'));
+        document.getElementById('mn-love').style.display = featureOn('love') ? '' : 'none';
+        shareData.manual = { t, mode: manualMode, name: nm, items, cfg: { t, aura: LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null } };
+    }
+    function manualCardLayout(g, items, F) {   // 画像：文字の大きさを、下の端に収まる最大の大きさに決める
+        const AVAIL = 740, W = 900;
+        for (let fs = items.length <= 4 ? 40 : 32; fs >= 22; fs -= 1) {   // 項目が少ない版は、大きな文字で
+            g.font = `${fs}px ${F}`; const lh = Math.round(fs * 1.4); let tot = 0;
+            items.forEach(it => { tot += Math.round(fs * 1.35) + linesNeeded(g, it[1], W) * lh + 16; });
+            if (tot <= AVAIL) return { fs, lh, tot };
+        }
+        return { fs: 22, lh: Math.round(22 * 1.4), tot: AVAIL + 1 };
     }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
@@ -2239,7 +2324,8 @@
             document.getElementById('btn-dungeon').style.display = on ? '' : 'none';
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
             document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';
-            document.getElementById('btn-love').style.display = featureOn('love') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
+            document.getElementById('btn-love').style.display = featureOn('love') ? '' : 'none';
+            document.getElementById('btn-manual').style.display = featureOn('manual') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
             // 初回導線（guide）：まだ診断していない人には、診断と直接相性だけを見せ、ほかは診断後に解放する
@@ -2248,8 +2334,8 @@
             const gb = document.getElementById('guide-box'); gb.style.display = (first && !inv) ? '' : 'none';
             document.getElementById('btn-dex').style.display = first ? 'none' : '';   // 図鑑は初回だけ隠す（診断後は元に戻す）
             if (first) {
-                ['btn-garden', 'btn-card', 'btn-love', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
-                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); if (featureOn('love')) un.push('恋愛査定所'); un.push('冒険者図鑑・称号');
+                ['btn-garden', 'btn-card', 'btn-love', 'btn-manual', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); if (featureOn('love')) un.push('恋愛査定所'); if (featureOn('manual')) un.push('取扱説明書'); un.push('冒険者図鑑・称号');
                 document.getElementById('guide-text').textContent = `ようこそ、冒険者さん。まずは、あなたのギルド職種を判定しましょう。診断が終わると、${un.join('・')}が解放されます。`;
             }
         } catch (e) { /* 画面の準備前は何もしない */ }
