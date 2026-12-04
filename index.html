@@ -302,6 +302,12 @@
             <button class="btn-secondary" onclick="inviteChoose()">👥 タイプを選んで測る</button>
         </div>
         <p style="text-align: center; color: var(--text-sub);">あなたのギルド職種を判定し、他の冒険者との「限界会話時間」をシニカルに分析します。</p>
+        <div id="quest-box" class="result-box" style="display:none;">
+            <p style="font-weight:bold; margin:0 0 4px;">📜 今日の依頼 <span id="quest-tag" style="color:#fbbf24; font-size:0.8rem;"></span></p>
+            <p id="quest-text" style="margin:0 0 8px; line-height:1.6;"></p>
+            <button id="quest-go" onclick="questGo()" style="margin-top:0;">▶ 依頼を受ける</button>
+            <p id="quest-sub" class="note" style="margin:6px 0 0;"></p>
+        </div>
         <div id="guide-box" class="result-box" style="display:none;">
             <p style="font-weight:bold; margin:0 0 4px;">🧚 受付</p>
             <p id="guide-text" style="margin:0; line-height:1.6;"></p>
@@ -311,6 +317,7 @@
         <button id="btn-direct" class="btn-secondary" onclick="showScreen('screen-compat')">👥 直接タイプを選んで相性判定</button>
         <button id="btn-garden" class="btn-secondary" onclick="openGarden()" style="display:none">🌱 今日の庭</button>
         <button id="btn-card" class="btn-secondary" onclick="showCard()" style="display:none">🪪 ギルドカード</button>
+        <button id="btn-matrix" class="btn-secondary" onclick="showMatrix()" style="display:none">🗺 相性マトリクス</button>
         <button id="btn-love" class="btn-secondary" onclick="showLove()" style="display:none">💘 恋愛査定所</button>
         <button id="btn-manual" class="btn-secondary" onclick="showManual()" style="display:none">📘 取扱説明書</button>
         <button id="btn-dex" class="btn-secondary" onclick="showDex()">📖 冒険者図鑑・称号</button>
@@ -346,6 +353,16 @@
         <button id="lgo" type="button">ログイン</button>
         <button id="lguest" type="button" class="btn-secondary" style="display:none">ログインせずに使う</button>
         <p class="note">同じ ID で使える端末の数には、上限があります。</p>
+    </div>
+
+    <!-- 相性マトリクス（FEATURES.matrix）：16×16の収集表 -->
+    <div id="screen-matrix" class="screen">
+        <h3>🗺 相性マトリクス</h3>
+        <p id="mx-stat" class="note" style="margin:0 0 6px;"></p>
+        <div id="mx-legend" style="margin:0 0 6px; font-size:0.78rem; color:var(--text-sub);"></div>
+        <div id="mx-wrap" style="overflow-x:auto; max-width:100%;"><table id="mx-table" style="border-collapse:separate; border-spacing:2px;"></table></div>
+        <div id="mx-info" class="result-box" style="display:none;"></div>
+        <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
     </div>
 
     <!-- 取扱説明書（FEATURES.manual）：冒険者版／恋人版 -->
@@ -567,6 +584,7 @@
             <p><strong>ペア:</strong> <span id="res-pair"></span></p>
             <p><strong>シチュエーション:</strong> <span id="res-situation"></span></p>
             <p><strong>限界会話時間:</strong> <span id="res-time" style="color: var(--danger-color); font-weight: bold;"></span></p>
+            <p id="res-quest" style="display:none; color:#34d399; font-weight:bold;"></p>
             <p id="res-bond-row" style="display:none;"><strong>絆ボーナス:</strong> <span id="res-bond"></span></p>
             <p id="res-rank-row" style="display:none;"><strong>査定ランク:</strong> <span id="res-rank"></span></p>
             <p><strong>ブラック解説:</strong><br><span id="res-comment" style="line-height: 1.6;"></span></p>
@@ -596,6 +614,7 @@
             <p id="ad-promo" style="font-size: 0.85rem; color: var(--text-sub); margin: 0 0 10px 0;">🎁 広告を見て耐性を強化しますか？</p>
             <p style="font-size: 0.9rem; margin: 0 0 10px 0;"><strong id="res-item"></strong></p>
             <button id="btn-ad" style="background: #059669; margin-top: 0;" onclick="watchAd()"><span class="nb">【動画広告】</span><span class="nb">ポーションを服用する</span> <span class="nb">(+30分延長)</span></button>
+            <button id="btn-herb" style="display:none; background:#16a34a;" onclick="useHerb()"></button>
         </div>
 
         <button style="margin-top: 20px; background:#d97706;" onclick="shareCard('compat')">📤 査定結果をシェア（画像）</button>
@@ -903,7 +922,7 @@
         function trackFor(id) {
             if (id === "screen-quiz" || id === "screen-scene" || id === "screen-profile") return "quiz";
             if (id === "screen-opening") return openingOn ? "opening" : null;   // 最初のタッチで音が解禁されてから流す
-            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love" || id === "screen-manual") return "menu";
+            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love" || id === "screen-manual" || id === "screen-matrix") return "menu";
             if (id === "screen-compat" || id === "screen-rank") return "compat";
             if (id === "screen-result") return "verdict";
             if (id === "screen-my-result") return resultOk ? resultKey : null;
@@ -1769,9 +1788,9 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-03b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-04a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -1790,6 +1809,8 @@
         BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
         GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [2, "ブロンズ冒険者", "🥉"], [4, "シルバー冒険者", "🥈"], [7, "ゴールド冒険者", "🥇"], [10, "プラチナ冒険者", "💎"], [13, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（得た称号の数がこの数以上で、そのランク）
         COMPAT_RANKS: [[58, "S", "奇跡の相性"], [44, "A", "戦友"], [34, "B", "安定の相棒"], [23, "C", "普通に楽しい"], [12, "D", "要・特効薬"], [0, "E", "危険域"]],   // 査定ランク：通常の酒場に換算した限界会話時間（分）がこの数以上でそのランク
+        HERB_MAX: 9,   // 薬草の持てる数
+        QUEST_SPECIAL_EVERY: 7,   // 名物ペアの依頼が出る周期（日数の目安。日付から決まる）
         BOND_BONUS: [0, 2, 5, 9, 14],   // 絆ボーナス：絆レベル1〜5での、限界会話時間の加算（分）
         CARD_BOND_ROWS: 5,   // ギルドカード：絆の高いペアを何組まで出すか
         BOND_NAMES: ["顔見知り", "酒場仲間", "パーティ仲間", "背中を預ける相棒", "魂の盟友"]   // 絆レベル1〜5の呼び名
@@ -1810,7 +1831,7 @@
     function mirrorMove(a, b) { return MIRROR_MOVES.find(m => (m[0] === a && m[1] === b) || (m[0] === b && m[1] === a)) || null; }
     const newDex = () => ({ v: 1, types: {}, mine: {}, jobs: {}, pairs: {}, sits: {}, edge: 0, mirror: 0, titles: [] });
     // 端末の保存は tb_state_v2 に一本化（図鑑・庭・絆・ペルソナ・カード）。古い tb_dex_v1 は読むだけで消さない（戻せるように）
-    const newState = () => ({ v: 2, dex: newDex(), garden: { days: {}, grow: {}, debt: {}, last: "" }, bond: {}, persona: {}, card: { wins: 0, losses: 0 } });
+    const newState = () => ({ v: 2, dex: newDex(), garden: { days: {}, grow: {}, debt: {}, last: "" }, bond: {}, persona: {}, card: { wins: 0, losses: 0 }, quest: { day: "", done: 0, total: 0, special: 0 }, herb: { n: 0, gDay: "" } });
     const isPlain = o => !!o && typeof o === "object" && !Array.isArray(o);
     const BAD_KEYS = ["__proto__", "constructor", "prototype"];
     const okPair = k => /^[A-Z]{4}\|[A-Z]{4}$/.test(k) && k.split("|").every(x => ALL_TYPES.includes(x));
@@ -1842,6 +1863,9 @@
             if (isPlain(s.persona[k])) { const o = {}; AXIS_GROUPS.forEach(g => { const n = +s.persona[k][g]; if (isFinite(n) && n >= 0 && n <= 100) o[g] = Math.round(n); }); st.persona[k] = o; }
         });
         if (isPlain(s.card)) st.card = { wins: small(s.card.wins, 999999), losses: small(s.card.losses, 999999) };
+        const dayOk = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : "";
+        if (isPlain(s.quest)) st.quest = { day: dayOk(s.quest.day), done: s.quest.done ? 1 : 0, total: small(s.quest.total, 99999), special: small(s.quest.special, 99999) };
+        if (isPlain(s.herb)) st.herb = { n: small(s.herb.n, TB_CONFIG.HERB_MAX), gDay: dayOk(s.herb.gDay) };
         return st;
     }
     function ensureGrow(st) {   // 成長の記録がない古い保存は、毎日の記録から作る
@@ -2110,6 +2134,7 @@
             ["👥 測った相性", `${cnt(dex.pairs)}組`], ["🎓 なった職種", `${cnt(dex.jobs)}/${ALL_TYPES.length * 4}`],
             ["💞 絆のペア", `${topBonds(999).length}組`]];
         if (gardenOn) stats.push(["🌱 庭の記録", `${gardenDayCount()}日`]);
+        if (featureOn('quest')) { stats.push(["📜 依頼達成", `${state.quest.total}回`]); stats.push(["🌿 薬草", `${state.herb.n}/${TB_CONFIG.HERB_MAX}`]); }
         const box = document.getElementById('gc-stats'); box.innerHTML = '';
         stats.forEach(s => { const d = document.createElement('div'); d.className = 'result-box'; d.style.cssText = 'margin:0; padding:8px; text-align:center;'; d.appendChild(mk('div', s[1], 'font-weight:bold; font-size:1.1rem;')); d.appendChild(mk('div', s[0], 'font-size:0.8rem; color:var(--text-sub);')); box.appendChild(d); });
         document.getElementById('gc-garden').style.display = gardenOn ? '' : 'none';
@@ -2266,6 +2291,96 @@
         }
         return { fs: 22, lh: Math.round(22 * 1.4), tot: AVAIL + 1 };
     }
+    // ---------- 今日の依頼・薬草（FEATURES.quest） ----------
+    // 依頼：日付から、その日の「ペア×シチュエーション」が決まる（全員同じ。端末内で計算）。数日に一度、名物ペアの依頼（報酬2）
+    // 薬草：依頼の達成（1〜2）と、今日の庭を終えたとき（1）に手に入る。相性画面で、特効薬（＋30分）に使える。広告がなくても使える
+    function questOf(day) {
+        const mix = x => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };   // 日付の数値をよく混ぜる（日ごとに偏らないように）
+        const h = mix(hashStr("quest:" + day)), special = h % TB_CONFIG.QUEST_SPECIAL_EVERY === 0, pairs = [];
+        ALL_TYPES.forEach((a, i) => ALL_TYPES.forEach((b, j) => { if (j >= i) pairs.push([a, b]); }));
+        const sp = pairs.filter(p => SPECIAL[[p[0], p[1]].sort().join("-")]), pool = (special && sp.length) ? sp : pairs;
+        const sits = situations.filter(x => !isSitLocked(x)); if (!sits.length) return null;
+        const pr = pool[mix(h ^ 0x9e3779b9) % pool.length], st = sits[mix(h ^ 0x85ebca6b) % sits.length];
+        return { a: pr[0], b: pr[1], sit: st.id, sitName: st.name, special: special && sp.length > 0, reward: (special && sp.length > 0) ? 2 : 1 };
+    }
+    const addHerb = n => { state.herb.n = Math.min(TB_CONFIG.HERB_MAX, (state.herb.n || 0) + n); };
+    function renderQuest() {
+        const box = document.getElementById('quest-box');
+        const first = featureOn('guide') && cnt(dex.mine) === 0, q = featureOn('quest') ? questOf(todayJst()) : null;
+        if (!q || first) { box.style.display = 'none'; return; }
+        const day = todayJst(), done = state.quest.day === day && !!state.quest.done, nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
+        box.style.display = '';
+        document.getElementById('quest-tag').textContent = q.special ? '✨ 名物ペアの依頼' : '';
+        document.getElementById('quest-text').textContent = `${nm(q.a)}（${q.a}）と${nm(q.b)}（${q.b}）を、「${q.sitName}」で査定せよ。報酬：薬草 ${q.reward}`;
+        document.getElementById('quest-go').style.display = done ? 'none' : '';
+        document.getElementById('quest-sub').textContent = (done ? '✅ 達成！ 今日の依頼は完了。また明日。　' : '') + `🌿 薬草 ${state.herb.n}/${TB_CONFIG.HERB_MAX}　／　依頼の達成 ${state.quest.total}回`;
+    }
+    function questGo() {
+        const q = questOf(todayJst()); if (!q) return;
+        document.getElementById('typeA').value = q.a; document.getElementById('typeB').value = q.b; document.getElementById('situation').value = q.sit;
+        fetchCompatibility();
+    }
+    function questCheck(a, b, sitId) {   // 相性を測ったとき、今日の依頼と同じペア・同じシチュエーションなら達成
+        if (!featureOn('quest')) return "";
+        const day = todayJst(), q = questOf(day); if (!q) return "";
+        if (state.quest.day === day && state.quest.done) return "";
+        if (pairKeyOf(a, b) !== pairKeyOf(q.a, q.b) || String(sitId) !== String(q.sit)) return "";
+        state.quest = { day, done: 1, total: (state.quest.total || 0) + 1, special: (state.quest.special || 0) + (q.special ? 1 : 0) };
+        addHerb(q.reward); saveState();
+        return `📜 今日の依頼を達成！ 薬草 +${q.reward}`;
+    }
+    function refreshHerbBtn() {
+        const b = document.getElementById('btn-herb'), on = featureOn('quest'); b.style.display = on ? '' : 'none'; if (!on) return;
+        const n = state.herb.n || 0; b.disabled = adUsed || n < 1;
+        b.textContent = adUsed ? '🌿 特効薬は使用済み' : (n > 0 ? `🌿 薬草を使って特効薬を飲む（+${AD_BONUS_MINUTES}分／所持 ${n}）` : '🌿 薬草がありません（今日の依頼や庭で手に入ります）');
+    }
+    function useHerb() {
+        if (adUsed || !featureOn('quest') || !(state.herb.n > 0)) return;
+        state.herb.n--; adUsed = true; saveState();
+        currentLimit += AD_BONUS_MINUTES;
+        document.getElementById('res-time').innerText = `${currentLimit} 分 (特効薬の効果発動中)`;
+        const adBtn = document.getElementById('btn-ad'); adBtn.disabled = true; if (adsOn()) adBtn.innerText = "ポーション服用済み";
+        refreshHerbBtn(); renderQuest();
+        if (cmpPair) startCompatScene(cmpPair[0], cmpPair[1], currentLimit);
+    }
+    // ---------- 相性マトリクス（FEATURES.matrix）：16×16。測ったペアが、査定ランクの色で埋まる ----------
+    let mxCache = {}, mxSel = null;
+    const mxBase = (a, b) => { const k = [a, b].sort().join("-"); if (mxCache[k] == null) mxCache[k] = genCompat(a, b, "1").base_minutes; return mxCache[k]; };
+    function showMatrix() { mxSel = null; renderMatrix(); showScreen('screen-matrix'); }
+    function renderMatrix() {
+        const tb = document.getElementById('mx-table'); tb.innerHTML = '';
+        const done = (a, b) => !!dex.pairs[[a, b].sort().join("|")], nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
+        const hr = document.createElement('tr'); hr.appendChild(document.createElement('th'));
+        ALL_TYPES.forEach(t => { const th = document.createElement('th'); th.textContent = t; th.style.cssText = 'writing-mode:vertical-rl; font-size:9px; font-weight:normal; color:var(--text-sub); padding:0 0 2px;'; hr.appendChild(th); });
+        tb.appendChild(hr);
+        const tally = { S: 0, A: 0, B: 0, C: 0, D: 0, E: 0 }; let n = 0, sp = 0;
+        ALL_TYPES.forEach(a => {
+            const tr = document.createElement('tr'), lh = document.createElement('th'); lh.textContent = a; lh.style.cssText = 'font-size:9px; font-weight:normal; color:var(--text-sub); text-align:right; padding-right:3px;'; tr.appendChild(lh);
+            ALL_TYPES.forEach(b => {
+                const td = document.createElement('td'), ok = done(a, b), rk = rankFromBase(mxBase(a, b));
+                td.style.cssText = `width:26px; height:26px; min-width:26px; text-align:center; font-size:11px; font-weight:bold; border-radius:4px; cursor:pointer; ${ok ? `background:${RANK_COLORS[rk[1]]}; color:#1a1a24;` : 'background:#2a2a3a; color:#55556a;'}`;
+                td.textContent = ok ? rk[1] : '·'; td.setAttribute('role', 'button'); td.setAttribute('tabindex', '0'); td.dataset.a = a; td.dataset.b = b;
+                if (mxSel && ((mxSel[0] === a && mxSel[1] === b) || (mxSel[0] === b && mxSel[1] === a))) td.style.outline = '2px solid #fff';
+                td.onclick = () => { mxSel = [a, b]; renderMatrix(); mxInfo(a, b); };
+                tr.appendChild(td);
+                if (ok && a <= b) { n++; tally[rk[1]]++; if (SPECIAL[[a, b].sort().join("-")]) sp++; }
+            });
+            tb.appendChild(tr);
+        });
+        document.getElementById('mx-stat').textContent = `測った相性 ${n}/136　／　名物ペア ${sp}/${Object.keys(SPECIAL).length}　／　` + ['S', 'A', 'B', 'C', 'D', 'E'].map(k => `${k} ${tally[k]}`).join('・');
+        document.getElementById('mx-legend').textContent = '色＝査定ランク（S 奇跡の相性／A 戦友／B 安定の相棒／C 普通に楽しい／D 要・特効薬／E 危険域）。タップで詳しく（表は横にスクロールできます）。';
+        if (mxSel) mxInfo(mxSel[0], mxSel[1]); else document.getElementById('mx-info').style.display = 'none';
+    }
+    function mxInfo(a, b) {
+        const box = document.getElementById('mx-info'), done = !!dex.pairs[[a, b].sort().join("|")], rk = rankFromBase(mxBase(a, b));
+        const nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name; box.innerHTML = ''; box.style.display = '';
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        box.appendChild(mk('div', `${a}（${nm(a)}） × ${b}（${nm(b)}）`, 'font-weight:bold;'));
+        box.appendChild(mk('div', done ? `査定ランク ${rk[1]}「${rk[2]}」${SPECIAL[[a, b].sort().join("-")] ? '　✨名物ペア' : ''}` : '？？？　まだ測っていません', 'margin:4px 0 8px;'));
+        const bt = mk('button', '👥 このペアを測る'); bt.className = 'btn-secondary'; bt.style.marginTop = '0';
+        bt.onclick = () => { document.getElementById('typeA').value = a; document.getElementById('typeB').value = b; showScreen('screen-compat'); };
+        box.appendChild(bt);
+    }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
         document.getElementById('typeB').value = mirrorOf(myCalculatedType);
@@ -2325,7 +2440,9 @@
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
             document.getElementById('btn-card').style.display = featureOn('mission') ? '' : 'none';
             document.getElementById('btn-love').style.display = featureOn('love') ? '' : 'none';
-            document.getElementById('btn-manual').style.display = featureOn('manual') ? '' : 'none';   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
+            document.getElementById('btn-manual').style.display = featureOn('manual') ? '' : 'none';
+            document.getElementById('btn-matrix').style.display = featureOn('matrix') ? '' : 'none';
+            renderQuest();   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
             // 初回導線（guide）：まだ診断していない人には、診断と直接相性だけを見せ、ほかは診断後に解放する
@@ -2334,8 +2451,8 @@
             const gb = document.getElementById('guide-box'); gb.style.display = (first && !inv) ? '' : 'none';
             document.getElementById('btn-dex').style.display = first ? 'none' : '';   // 図鑑は初回だけ隠す（診断後は元に戻す）
             if (first) {
-                ['btn-garden', 'btn-card', 'btn-love', 'btn-manual', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
-                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); if (featureOn('love')) un.push('恋愛査定所'); if (featureOn('manual')) un.push('取扱説明書'); un.push('冒険者図鑑・称号');
+                ['btn-garden', 'btn-card', 'btn-love', 'btn-manual', 'btn-matrix', 'btn-dex'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+                const un = []; if (featureOn('garden')) un.push('今日の庭'); if (featureOn('mission')) un.push('ギルドカード'); if (featureOn('love')) un.push('恋愛査定所'); if (featureOn('manual')) un.push('取扱説明書'); if (featureOn('quest')) un.push('今日の依頼'); if (featureOn('matrix')) un.push('相性マトリクス'); un.push('冒険者図鑑・称号');
                 document.getElementById('guide-text').textContent = `ようこそ、冒険者さん。まずは、あなたのギルド職種を判定しましょう。診断が終わると、${un.join('・')}が解放されます。`;
             }
         } catch (e) { /* 画面の準備前は何もしない */ }
@@ -2654,6 +2771,7 @@
         const gr = growOf(s.axis); state.garden.grow[s.axis] = { n: gr.n + 1, s: gr.s + d };
         if ((state.garden.debt[s.axis] || 0) > 0) state.garden.debt[s.axis] = Math.max(0, Math.round((state.garden.debt[s.axis] - TB_CONFIG.GARDEN_RECOVER) * 100) / 100);
         state.garden.last = today;
+        if (featureOn('quest') && state.herb.gDay !== today && dayScenes(today).filter(sc => sc && !(sc.axis in state.garden.days[today])).length === 0) { addHerb(1); state.herb.gDay = today; }   // 今日の庭を終えたら、薬草を1つ
         const keys = Object.keys(state.garden.days).sort();   // 古い記録を残しすぎない
         while (keys.length > TB_CONFIG.GARDEN_KEEP_DAYS) delete state.garden.days[keys.shift()];
         saveState();
@@ -2669,6 +2787,7 @@
         const resting = pendingLoss(today) > 0, healing = AXIS_GROUPS.some(g => (state.garden.debt[g] || 0) > 0);
         if (resting) document.getElementById('garden-status').textContent += "　🍃 お庭は少しお休み中。また遊びに来てくれたら、すぐ元気になるよ";
         else if (healing) document.getElementById('garden-status').textContent += "　🌱 元の姿を取り戻し中（遊ぶと2倍の速さで育つよ）";
+        if (featureOn('quest') && state.herb.gDay === today) document.getElementById('garden-status').textContent += "　🌿 薬草をもらったよ";
         document.getElementById('garden-go').style.display = remain ? '' : 'none';
         const dc = gardenDayCount(), level = TB_CONFIG.GARDEN_SCENERY_DAYS.filter(d => dc >= d).length;
         const grid = document.getElementById('garden-plants'); grid.innerHTML = '';
@@ -3019,7 +3138,7 @@
         document.getElementById('res-situation').innerText = sit.name;
         document.getElementById('res-time').innerText = `${currentLimit} 分`;
         document.getElementById('res-comment').innerText = data.black_comment;
-        document.getElementById('res-item').innerText = `特効薬: ${data.recovery_item}`;
+        document.getElementById('res-item').innerText = `特効薬: ${(!adsOn() && featureOn('quest')) ? String(data.recovery_item).replace(/（動画視聴）|\(動画視聴\)/g, '（薬草でも飲めます）') : data.recovery_item}`;   // 広告なし＋薬草のときは、動画視聴の案内を出さない
         document.getElementById('res-note').innerText =
             offline ? "※ 通信できなかったため、ブラック相性エンジンで自動査定しました。"
             : generated ? "※ ブラック相性エンジンによる自動査定です。" : "";
@@ -3033,6 +3152,8 @@
         recordCompat(typeA, typeB, sit.id);
         renderNext(typeA, typeB, sit.id, data.base_minutes != null ? data.base_minutes : currentLimit / (SIT_F[String(sit.id)] || 1));
         renderMission(typeA, typeB);
+        const qm = questCheck(typeA, typeB, sit.id), qe = document.getElementById('res-quest'); qe.style.display = qm ? '' : 'none'; qe.textContent = qm;
+        refreshHerbBtn();
         shareData.compat = { a: typeA, b: typeB, nameA: nameA, nameB: nameB, sitName: sit.name, comment: data.black_comment, commentBase: data.base_comment || data.black_comment, item: data.recovery_item };
         showScreen('screen-result');
         startCompatScene(typeA, typeB, currentLimit);
@@ -3047,6 +3168,7 @@
         const adBtn = document.getElementById('btn-ad');
         adBtn.disabled = true;
         adBtn.innerText = "ポーション服用済み";
+        refreshHerbBtn();
         if (cmpPair) startCompatScene(cmpPair[0], cmpPair[1], currentLimit);
     }
 
