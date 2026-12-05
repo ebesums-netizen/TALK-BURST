@@ -237,6 +237,7 @@
         .rank-base { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px; font-weight: bold; }
         .rank-base .ic { width: 52px; line-height: 0; flex: none; }
 
+        #title-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 86vw; background: #1f1c30; border: 2px solid #fbbf24; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; z-index: 60; box-shadow: 0 4px 14px rgba(0,0,0,.5); line-height: 1.5; }
         /* ギルド評価書（FEATURES.report） */
         .rp { margin: 12px 0; padding: 12px; border: 2px solid #d97706; border-radius: 10px; background: #1f1c30; position: relative; }
         .rp-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--text-sub); border-bottom: 1px dashed #5b5b7a; padding-bottom: 6px; margin-bottom: 8px; }
@@ -389,6 +390,14 @@
         <label for="love-type" style="font-size:0.85rem; color:var(--text-sub);">あなたのタイプ</label>
         <select id="love-type" onchange="renderLove()"></select>
         <div id="love-out"></div>
+        <div id="love2" style="margin-top:20px;">
+            <h3>💘 2人の恋愛査定</h3>
+            <p class="note" style="margin:0 0 8px;">上で選んだ「あなた」と、気になる相手のタイプで、恋愛の査定書を作ります。告白成功率はネタです。当たりません。</p>
+            <label for="love-partner" style="font-size:0.85rem; color:var(--text-sub);">気になる相手のタイプ</label>
+            <select id="love-partner"></select>
+            <button onclick="renderLove2()">💘 恋愛査定する</button>
+            <div id="love2-out"></div>
+        </div>
         <button class="btn-secondary" onclick="showScreen('screen-menu')">トップに戻る</button>
     </div>
 
@@ -624,6 +633,7 @@
 
     <p class="disclaimer">※ このアプリはエンターテインメント目的の独自診断です。公式の性格検査・心理検査とは関係がなく、結果は公式の検査結果と異なる場合があります。診断結果の科学的・心理学的な正確さを保証するものではありません。</p>
     <p class="disclaimer" id="app-version" style="margin-top:4px;"></p>
+    <div id="title-toast" style="display:none;" role="status"></div>
     <p class="disclaimer" id="motion-note" style="margin-top:4px; display:none;"></p>
 </div>
 
@@ -1521,6 +1531,21 @@
             const LIM = 1262;   // これより下に文字を置かない（下の #TALKBURST と重ならないように）
             if (d.saying && yy <= LIM) { g.font = `bold 34px ${F}`; g.fillStyle = "#ffffff"; yy = wrapText(g, `口癖「${d.saying}」`, W / 2, yy, 900, 40, yy + 40 <= LIM ? 2 : 1) + 2; }
             if (d.weak && yy <= LIM) { g.font = `32px ${F}`; g.fillStyle = "#ff9b9b"; wrapText(g, `弱点：${d.weak}`, W / 2, yy, 900, 42, 1); }
+        } else if (kind === "love") {
+            const d = shareData.love, PH = 250, hh = PH - 60, hw = Math.round(hh * 160 / 220), yy = Math.round(PH + 104 - 0.897 * hh);
+            cardBase(g, W, H, PH);
+            g.drawImage(await svgToImage(heroSvg(d.cfgA, 0, "idle", false)), 120, yy, hw, hh);
+            g.drawImage(await svgToImage(heroSvg(d.cfgB, 0, "idle", false)), 820, yy, hw, hh);
+            g.textAlign = "center"; g.fillStyle = "#b0306a"; g.font = `bold 40px ${F}`; g.fillText("恋愛査定書", W / 2, 262);
+            g.fillStyle = "#1a1a24"; g.font = `bold 50px ${F}`; g.fillText(`${d.a} × ${d.b}`, W / 2, 330);
+            g.fillStyle = "#6a5a4a"; g.font = `26px ${F}`; g.fillText("ギルドの娯楽査定（当たりません）", W / 2, 372);
+            const items = d.items.map((it, i) => [LOVE_PLAIN[i], it[1]]), L = manualCardLayout(g, items, F); let y = 180 + PH + 60;
+            g.textAlign = "left";
+            items.forEach(it => {
+                g.font = `bold ${L.fs}px ${F}`; g.fillStyle = "#ff9bc2"; g.fillText(it[0], 90, y); y += Math.round(L.fs * 1.35);
+                g.font = `${L.fs}px ${F}`; g.fillStyle = "#ffffff"; y = wrapText(g, it[1], 90, y, 900, L.lh, 4) + 16;
+            });
+            g.textAlign = "center"; g.fillStyle = "#8888a0"; g.font = `22px ${F}`; g.fillText("※ 入口は軽く、結論は本人同士で", W / 2, 1268);
         } else if (kind === "manual") {
             const d = shareData.manual, PH = 250, lover = d.mode === "l", hh = PH - 60, hw = Math.round(hh * 160 / 220);   // 帽子が枠の上にはみ出さない大きさ
             cardBase(g, W, H, PH);
@@ -1557,6 +1582,7 @@
         return c;
     }
     function shareText(kind) {
+        if (kind === "love") { const d = shareData.love; return d ? `${d.a}（${d.nameA}）と${d.b}（${d.nameB}）の恋愛査定書です。告白成功率はネタです。当たりません。 ${HASH}` : HASH; }
         if (kind === "manual") { const d = shareData.manual; return d ? `「${d.name}」の${d.mode === "l" ? "恋人" : "冒険者"}取扱説明書です。ご使用前に、お読みください。 ${HASH}` : HASH; }
         if (kind === "my") { const d = shareData.my; return d ? `私は「${d.title}」でした！ ${HASH}` : HASH; }
         const d = shareData.compat; return d ? `${d.nameA}と${d.nameB}の限界会話時間は${currentLimit}分でした… ${HASH}` : HASH;
@@ -1788,7 +1814,7 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-04a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-06a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -1807,7 +1833,7 @@
         HERO_RES: 2,             // 同：ドットの細かさ（1＝元と同じ。2にすると、曲線がなめらかになる）
         GARDEN_SCENERY_DAYS: [7, 30, 100],   // 庭の景色が増える、記録した日数
         BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
-        GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [2, "ブロンズ冒険者", "🥉"], [4, "シルバー冒険者", "🥈"], [7, "ゴールド冒険者", "🥇"], [10, "プラチナ冒険者", "💎"], [13, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（得た称号の数がこの数以上で、そのランク）
+        GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [0.15, "ブロンズ冒険者", "🥉"], [0.3, "シルバー冒険者", "🥈"], [0.5, "ゴールド冒険者", "🥇"], [0.75, "プラチナ冒険者", "💎"], [1, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（称号の総数×この割合を切り上げた数以上で、そのランク。称号13個なら 2・4・7・10・13）
         COMPAT_RANKS: [[58, "S", "奇跡の相性"], [44, "A", "戦友"], [34, "B", "安定の相棒"], [23, "C", "普通に楽しい"], [12, "D", "要・特効薬"], [0, "E", "危険域"]],   // 査定ランク：通常の酒場に換算した限界会話時間（分）がこの数以上でそのランク
         HERB_MAX: 9,   // 薬草の持てる数
         QUEST_SPECIAL_EVERY: 7,   // 名物ペアの依頼が出る周期（日数の目安。日付から決まる）
@@ -1831,7 +1857,7 @@
     function mirrorMove(a, b) { return MIRROR_MOVES.find(m => (m[0] === a && m[1] === b) || (m[0] === b && m[1] === a)) || null; }
     const newDex = () => ({ v: 1, types: {}, mine: {}, jobs: {}, pairs: {}, sits: {}, edge: 0, mirror: 0, titles: [] });
     // 端末の保存は tb_state_v2 に一本化（図鑑・庭・絆・ペルソナ・カード）。古い tb_dex_v1 は読むだけで消さない（戻せるように）
-    const newState = () => ({ v: 2, dex: newDex(), garden: { days: {}, grow: {}, debt: {}, last: "" }, bond: {}, persona: {}, card: { wins: 0, losses: 0 }, quest: { day: "", done: 0, total: 0, special: 0 }, herb: { n: 0, gDay: "" } });
+    const newState = () => ({ v: 2, dex: newDex(), garden: { days: {}, grow: {}, debt: {}, last: "" }, bond: {}, persona: {}, card: { wins: 0, losses: 0 }, quest: { day: "", done: 0, total: 0, special: 0 }, herb: { n: 0, gDay: "" }, seen: { love: {}, manual: {} } });
     const isPlain = o => !!o && typeof o === "object" && !Array.isArray(o);
     const BAD_KEYS = ["__proto__", "constructor", "prototype"];
     const okPair = k => /^[A-Z]{4}\|[A-Z]{4}$/.test(k) && k.split("|").every(x => ALL_TYPES.includes(x));
@@ -1865,6 +1891,10 @@
         if (isPlain(s.card)) st.card = { wins: small(s.card.wins, 999999), losses: small(s.card.losses, 999999) };
         const dayOk = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : "";
         if (isPlain(s.quest)) st.quest = { day: dayOk(s.quest.day), done: s.quest.done ? 1 : 0, total: small(s.quest.total, 99999), special: small(s.quest.special, 99999) };
+        if (isPlain(s.seen)) {   // 恋愛査定書を作った組・取扱説明書を読んだ種類（称号の数え上げ用）
+            const pick = (o, ok) => { const r = {}; if (isPlain(o)) Object.keys(o).filter(ok).slice(0, 200).forEach(k => { r[k] = 1; }); return r; };
+            st.seen = { love: pick(s.seen.love, k => /^[A-Z]{4}\|[A-Z]{4}$/.test(k) && k.split("|").every(t => ALL_TYPES.indexOf(t) >= 0)), manual: pick(s.seen.manual, k => /^[A-Z]{4}:[gl]$/.test(k) && ALL_TYPES.indexOf(k.slice(0, 4)) >= 0) };
+        }
         if (isPlain(s.herb)) st.herb = { n: small(s.herb.n, TB_CONFIG.HERB_MAX), gDay: dayOk(s.herb.gDay) };
         return st;
     }
@@ -1963,9 +1993,35 @@
         ["職種コレクター", "5種類の職種になる", () => cnt(dex.jobs) >= 5],
         ["庭の種まき", "今日の庭を1日記録する", () => gardenDayCount() >= 1],
         ["七日の庭", "今日の庭を7日記録する", () => gardenDayCount() >= 7],
-        ["ひと月の庭", "今日の庭を30日記録する", () => gardenDayCount() >= 30]
+        ["ひと月の庭", "今日の庭を30日記録する", () => gardenDayCount() >= 30],
+        // ----- ここから、機能ごとの称号（4つ目＝その機能がオンのときだけ出る）。数え上げは、端末に溜まった記録から -----
+        ["依頼の常連", "今日の依頼を3回達成する", () => state.quest.total >= 3, "quest"],
+        ["依頼の達人", "今日の依頼を10回達成する", () => state.quest.total >= 10, "quest"],
+        ["名物ハンター", "名物ペアの依頼を達成する", () => state.quest.special >= 1, "quest"],
+        ["半分の地図", "相性マトリクスを68組（半分）埋める", () => cnt(dex.pairs) >= 68, "matrix"],
+        ["地図職人", "相性マトリクスを136組すべて埋める", () => cnt(dex.pairs) >= 136, "matrix"],
+        ["奇跡の発見者", "査定ランクSのペアを3組測る", () => rankCountOf("S") >= 3, "matrix"],
+        ["危険域の探検家", "査定ランクEのペアを3組測る", () => rankCountOf("E") >= 3, "matrix"],
+        ["絆の芽", "絆がLv2のペアができる", () => Object.keys(state.bond).some(k => state.bond[k].xp >= TB_CONFIG.BOND_LEVELS[1]), "mission"],
+        ["絆コレクター", "絆がLv3以上のペアを3組つくる", () => Object.keys(state.bond).filter(k => state.bond[k].xp >= TB_CONFIG.BOND_LEVELS[2]).length >= 3, "mission"],
+        ["魂の盟友", "絆がLv5のペアができる", () => Object.keys(state.bond).some(k => state.bond[k].xp >= TB_CONFIG.BOND_LEVELS[4]), "mission"],
+        ["お題の達人", "会話お題を合計20個こなす", () => Object.keys(state.bond).reduce((n, k) => n + state.bond[k].done.length, 0) >= 20, "mission"],
+        ["恋の査定士", "恋愛査定書を5組つくる", () => cnt(state.seen.love) >= 5, "love"],
+        ["恋の鑑定人", "恋愛査定書を20組つくる", () => cnt(state.seen.love) >= 20, "love"],
+        ["説明書コレクター", "取扱説明書を8種類読む", () => cnt(state.seen.manual) >= 8, "manual"],
+        ["説明書の全巻", "取扱説明書を32種類（16タイプ×2版）すべて読む", () => cnt(state.seen.manual) >= 32, "manual"]
     ];
-    const earnedTitles = () => TITLE_DEFS.filter(d => d[2]()).map(d => d[0]);
+    const titleDefs = () => TITLE_DEFS.filter(d => !d[3] || featureOn(d[3]));   // いま有効な機能の称号だけ
+    const earnedTitles = () => titleDefs().filter(d => d[2]()).map(d => d[0]);
+    function rankCountOf(letter) { return Object.keys(dex.pairs).filter(k => { const t = k.split("|"); return t.length === 2 && rankFromBase(mxBase(t[0], t[1]))[1] === letter; }).length; }
+    let toastTimer = null;
+    function titleToast() {   // 称号を新しく得たら、画面の下に知らせる（どの画面でも）
+        const now = earnedTitles(), fresh = now.filter(n => dex.titles.indexOf(n) < 0);
+        if (!fresh.length) return;
+        dex.titles = now; saveDex();
+        const el = document.getElementById('title-toast'); el.textContent = '🏅 新しい称号: ' + fresh.join('、'); el.style.display = '';
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
     function noteNewTitles(elId) {   // 新しく得た称号を保存して、画面に出す
         const now = earnedTitles(), fresh = now.filter(n => dex.titles.indexOf(n) < 0);
         dex.titles = now; saveDex();
@@ -2094,7 +2150,7 @@
         const before = bondLevel(e.xp);
         e.xp = Math.min(999, e.xp + c.m.xp);
         e.done = e.done.filter(x => x !== c.m.id); e.done.push(c.m.id); if (e.done.length > 200) e.done.shift();
-        saveState(); c.claimed = true;
+        saveState(); c.claimed = true; titleToast();
         const after = bondLevel(e.xp);
         drawMission(after > before ? `🎉 絆レベルアップ！ Lv${after}「${TB_CONFIG.BOND_NAMES[after - 1]}」` + (featureOn('bonus') && TB_CONFIG.BOND_BONUS[after - 1] ? `　次の査定から、限界会話時間 +${TB_CONFIG.BOND_BONUS[after - 1]}分` : '') : `✅ 達成！ 絆 +${c.m.xp}`);
         try { SFX.tap(2); } catch (er) {}
@@ -2105,10 +2161,10 @@
         drawMission('');
     }
     // ---------- ギルドカード（FEATURES.mission と同じスイッチ。保存はせず、いまの記録から毎回つくる） ----------
-    function guildRank(n) {   // 得た称号の数 → ランク（TB_CONFIG.GUILD_RANKS）と、次のランクまでの称号の数
-        const R = TB_CONFIG.GUILD_RANKS; let at = 0;
-        R.forEach((r, i) => { if (n >= r[0]) at = i; });
-        return { rank: R[at], need: R[at + 1] ? R[at + 1][0] - n : 0 };
+    function guildRank(n) {   // 得た称号の数 → ランク（TB_CONFIG.GUILD_RANKS）と、次のランクまでの称号の数。区切りは、称号の総数（機能のオン・オフで変わる）の割合
+        const R = TB_CONFIG.GUILD_RANKS, total = titleDefs().length, th = R.map(r => r[0] === 0 ? 0 : Math.ceil(r[0] * total - 1e-9)); let at = 0;
+        th.forEach((t, i) => { if (n >= t) at = i; });
+        return { rank: R[at], need: R[at + 1] ? th[at + 1] - n : 0 };
     }
     function topMine() {   // いちばん多く診断で出たタイプ（同数ならタイプ表の順）
         const ks = Object.keys(dex.mine); if (!ks.length) return null;
@@ -2130,7 +2186,7 @@
         hero.innerHTML = top ? heroSvg({ t: top, aura: LIGHT_TYPES.includes(top) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null }, 0, "idle", false) : "<div style='font-size:3rem;'>🥚</div>";
         const sv = hero.querySelector('svg'); if (sv) { sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:96px; height:auto; display:block;'; }   // 絵を小さな枠に収める
         const gardenOn = featureOn('garden');
-        const stats = [["📖 図鑑", `${cnt(dex.types)}/${ALL_TYPES.length}`], ["🏅 称号", `${earned.length}/${TITLE_DEFS.length}`],
+        const stats = [["📖 図鑑", `${cnt(dex.types)}/${ALL_TYPES.length}`], ["🏅 称号", `${earned.length}/${titleDefs().length}`],
             ["👥 測った相性", `${cnt(dex.pairs)}組`], ["🎓 なった職種", `${cnt(dex.jobs)}/${ALL_TYPES.length * 4}`],
             ["💞 絆のペア", `${topBonds(999).length}組`]];
         if (gardenOn) stats.push(["🌱 庭の記録", `${gardenDayCount()}日`]);
@@ -2220,6 +2276,8 @@
     function showLove(t) {
         const sel = document.getElementById('love-type');
         if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel.appendChild(o); });
+        const sel2 = document.getElementById('love-partner');
+        if (!sel2.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel2.appendChild(o); });
         sel.value = t || topMine() || ALL_TYPES[0];
         renderLove(); showScreen('screen-love');
     }
@@ -2233,9 +2291,11 @@
             d.appendChild(mk('div', `${x}（${nm(x)}）`, 'font-weight:bold; margin:2px 0 6px;'));
             d.appendChild(mk('div', loveReason(x, kind), 'line-height:1.7; font-size:0.92rem;'));
             const b = mk('button', `👥 ${x}との相性を測る`); b.className = 'btn-secondary'; b.style.marginTop = '8px'; b.onclick = () => loveTry(me, x); d.appendChild(b);
+            const b2 = mk('button', `💘 ${x}との恋愛査定書を作る`); b2.className = 'btn-secondary'; b2.onclick = () => { document.getElementById('love-partner').value = x; renderLove2(); document.getElementById('love2-out').scrollIntoView({ block: 'start' }); }; d.appendChild(b2);
             return d;
         };
         const tg = loveTargets(me);
+        document.getElementById('love-partner').value = tg.top[0].t; document.getElementById('love2-out').innerHTML = '';
         out.appendChild(mk('h3', '💞 好きになりやすい相手', 'margin-top:14px;'));
         tg.top.forEach((c, i) => out.appendChild(card(c.t, c.kind, c.stars, `第${i + 1}位　惹かれ度`)));
         out.appendChild(mk('h3', '🙈 眼中に入りにくい相手', 'margin-top:18px;'));
@@ -2280,6 +2340,7 @@
             const b = document.createElement('b'); b.textContent = it[0]; c.appendChild(b); c.appendChild(document.createTextNode(it[1])); doc.appendChild(c); });
         doc.appendChild(mk('p', '※ ギルドの娯楽査定です。実際の個人差・体調・気分を保証するものではありません。', 'font-size:0.72rem; color:var(--text-sub); margin:10px 0 0;'));
         document.getElementById('mn-love').style.display = featureOn('love') ? '' : 'none';
+        const mk2 = t + ':' + manualMode; if (!state.seen.manual[mk2]) { state.seen.manual[mk2] = 1; saveState(); titleToast(); }
         shareData.manual = { t, mode: manualMode, name: nm, items, cfg: { t, aura: LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null } };
     }
     function manualCardLayout(g, items, F) {   // 画像：文字の大きさを、下の端に収まる最大の大きさに決める
@@ -2346,7 +2407,7 @@
     // ---------- 相性マトリクス（FEATURES.matrix）：16×16。測ったペアが、査定ランクの色で埋まる ----------
     let mxCache = {}, mxSel = null;
     const mxBase = (a, b) => { const k = [a, b].sort().join("-"); if (mxCache[k] == null) mxCache[k] = genCompat(a, b, "1").base_minutes; return mxCache[k]; };
-    function showMatrix() { mxSel = null; renderMatrix(); showScreen('screen-matrix'); }
+    function showMatrix() { mxSel = null; renderMatrix(); showScreen('screen-matrix'); titleToast(); }
     function renderMatrix() {
         const tb = document.getElementById('mx-table'); tb.innerHTML = '';
         const done = (a, b) => !!dex.pairs[[a, b].sort().join("|")], nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
@@ -2381,6 +2442,46 @@
         bt.onclick = () => { document.getElementById('typeA').value = a; document.getElementById('typeB').value = b; showScreen('screen-compat'); };
         box.appendChild(bt);
     }
+    // ---------- 恋愛査定（2人）（FEATURES.love）：惹かれ度・初デートの限界時間・告白成功率（ネタ）・喧嘩の火種・仲直りの術・長続きの鍵 ----------
+    // 味付けは「ほろ苦い甘さ」（皮肉＋応援）。性別・関係性を決めつけない。文はペアの型（4軸の同じ/違う）ごと
+    const LOVE_LABELS = ["🔥 喧嘩の火種", "🕊 仲直りの術", "🗝 長続きの鍵"];
+    const LOVE_LINES = {"0000": ["何もかも逆なので、同じ出来事が二つの別の事件として記録される。どちらの調書も、本人には正しい。", "「あなたの正しさ」を一つだけ、先に認める。全部でなくていい。一つで、調停が始まります。", "違いを直さず、翻訳する。「あなたの言葉だと、つまり？」が、二人の共通語になります。"], "0001": ["どちらも予定は守りたい。ただ、何を優先するかが違う。守りたい予定同士が、ぶつかる。", "予定を一緒に組み直す。作業が始まると、不思議と会話も戻ります。", "段取りの上手さが共通点。違う部分は、予定表の「余白」に入れておく。"], "0010": ["判断の基準は同じなのに、世界の見方が違う。同じ結論に別の理由で辿り着き、理由で揉める。", "「結論は同じだね」と、まず合意を確認する。理由の違いは、そのあと笑えます。", "判断の物差しが同じ。意見が割れたら「どっちの物差しで見る？」で、だいたい解決します。"], "0011": ["価値観と段取りは合うのに、話し方と世界の見方が違う。「分かってるはず」が、すれ違いの入口です。", "「たぶん伝わってないから、もう一回」と、言い直す。根っこが同じ二人は、一言で戻れます。", "根っこの価値観と生活リズムが近い。話す量と見ている世界の違いは、面白がれます。"], "0100": ["同じものを見ているのに、価値観・外向性・段取りが全部違う。見ているものが同じ分、対立がはっきり出る。", "同じ景色を見に行く。感想は違っていい。同じ場所に立つことが、仲直りの半分です。", "世界の見方は同じ。話題はいくらでも続く。ぶつかるのは、気持ちの出し方と時間の使い方だけ。"], "0101": ["事実の見方と段取りは同じ。ただ、気持ちの扱いと社交の温度が違う。「正しいのに伝わらない」が起きる。", "事実を確認し終わってから、気持ちを一つだけ言う。順番が同じ二人には、これが効きます。", "現実の見方と段取りが共通。気持ちの扱い方を週に一度、言葉にして確かめると長続きします。"], "0110": ["見方も価値観も近いのに、社交の温度と段取りだけが違う。「近いはずなのに、なぜ」が、地味に効く。", "「考え方は同じなんだから」と、先に言う。そこさえ押さえれば、ズレは生活の問題になります。", "考え方の相性は良好。会う頻度と予定の組み方を先に決めておくと、ほぼ無敵です。"], "0111": ["{E}は話し足りず、{I}は聞き疲れる。ほぼ同じ二人なのに、会話の「量」だけで揉める。", "「今日はここまで話した」「ここまで聞いた」と、量を合図で伝え合う。それだけで、静かな和解です。", "ほぼ同じ二人。会話の量だけ、「話す日」「黙る日」に分けると、驚くほど安定します。"], "1000": ["社交の熱量は同じなのに、世界の見方・価値観・段取りが全部違う。同じ熱さで、真逆の主張をぶつけ合う。", "いったん一緒に何かを食べる。熱量が同じ二人は、同じものを食べると、だいたい仲直りします。", "エネルギーの量が同じ。その熱を、違いを面白がる方向に使うと、飽きない関係になります。"], "1001": ["生活のリズムは合うのに、見ている世界と価値観が違う。同じ時間に、別のことを考えている。", "同じ時間を過ごして、同じものを食べる。リズムが合う二人は、体から先に仲直りします。", "生活のリズムが共通。毎週同じ時間に「最近考えていること」を交換すると、違いが宝になります。"], "1010": ["気持ちの熱量も判断の物差しも近い。ただ、現実の見方と予定の立て方が違う。「そんなつもりじゃ」が増える。", "「悪気はなかった」を、先に二人で確認する。物差しが同じ二人は、そこでだいたい分かり合えます。", "気持ちの温度が合っている。細かい予定は、決める日をお互い交代にすると、長持ちします。"], "1011": ["{S}は今の事実を、{N}は先の可能性を話す。同じ気持ちなのに、話している時間軸が違う。", "「今の話？それとも先の話？」と、最初に確認する。時間軸が揃うと、ほとんど解決します。", "気持ちも段取りも同じ二人。{S}の現実と{N}の発想を、交互に採用すると、最強になります。"], "1100": ["世界の見方も熱量も合うのに、判断の基準と予定の立て方が違う。「話は合うのに、決められない」。", "決めるのを後回しにして、先に楽しい話をする。話の合う二人は、そこから戻れます。", "話が合うのが最大の武器。決めごとは「決める係」を交代制にすると、ぶつかりません。"], "1101": ["{T}は理屈で、{F}は気持ちで受け止める。同じ出来事なのに、慰め方と怒り方が噛み合わない。", "{T}が「気持ちは分かった」と先に言い、{F}が「理由も聞きたい」と返す。順番を入れ替えると、うまくいく。", "他は全部同じ二人。理屈と気持ちを半分ずつ使うと、お互いの弱点を補い合えます。"], "1110": ["{J}は予定通りに、{P}はその場の流れで動く。「ちゃんとして」と「なんとかなるよ」が、毎回ぶつかる。", "予定のある日と、予定のない日を半分ずつにする。ルールを先に決めると、揉めません。", "ほぼ同じ二人。予定は「決める日」と「流す日」を分けると、{J}も{P}も息がしやすくなります。"], "1111": ["欠点まで同じなので、直してほしい所を、自分も直せていない。鏡に向かって怒ることになる。", "「私も同じことをする」と先に言う。同じ欠点を持つ二人は、笑い合うのが、いちばん早い。", "お互いが、いちばんの理解者。気をつけるのは、二人とも同じ場所で疲れること。休む日をずらしておく。"]};
+    const LOVE_PLAIN = ["惹かれ度", "初デートの限界時間", "告白成功率（ネタ）", "喧嘩の火種", "仲直りの術", "長続きの鍵"];   // 画像用（絵文字なし）
+    function loveScore(a, b) { return (a[1] === b[1] ? 3 : 0) + (a[2] === b[2] ? 2 : 0) + (a[0] !== b[0] ? 1 : 0) + (a[3] !== b[3] ? 1 : 0); }   // 0〜7
+    const loveStars = sc => Math.max(1, sc - 2);
+    function loveRate(a, b) { return Math.max(10, Math.min(90, 20 + loveScore(a, b) * 8 + (hashStr([a, b].sort().join("-") + ":love") % 9) - 4)); }   // ネタ：10〜90%
+    function loveLine(a, b, i) {
+        const t = LOVE_LINES[pairClassOf(a, b)][i], nm = x => (characters[x] || DEFAULT_CHARACTERS[x]).name, who = {};
+        "SNTFJPEI".split("").forEach(L => { who[L] = a.includes(L) ? nm(a) : (b.includes(L) ? nm(b) : ""); });
+        return t.replace(/\{([SNTFJPEI])\}/g, (_, L) => who[L]);
+    }
+    function loveSheet(a, b) {   // 恋愛査定書の中身：［見出し, 値］の6つ
+        const sc = loveScore(a, b), st = loveStars(sc);
+        return [["惹かれ度", `${"★".repeat(st)}${"☆".repeat(5 - st)}（${st}/5）`], ["初デートの限界時間", `${genCompat(a, b, "3").limit_minutes}分`], ["告白成功率（ネタ）", `${loveRate(a, b)}%`],
+            ["喧嘩の火種", loveLine(a, b, 0)], ["仲直りの術", loveLine(a, b, 1)], ["長続きの鍵", loveLine(a, b, 2)]];
+    }
+    function renderLove2() {
+        const a = document.getElementById('love-type').value, b = document.getElementById('love-partner').value, out = document.getElementById('love2-out'); out.innerHTML = '';
+        const nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name, items = loveSheet(a, b);
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const box = document.createElement('div'); box.className = 'rp'; box.style.marginTop = '10px';
+        const head = document.createElement('div'); head.className = 'rp-head'; head.appendChild(mk('span', '💘 恋愛査定書')); head.appendChild(mk('span', 'ギルドの娯楽査定')); box.appendChild(head);
+        box.appendChild(mk('div', `${a}（${nm(a)}）`, 'font-weight:bold; overflow-wrap:anywhere;')); box.appendChild(mk('div', '×', 'color:var(--text-sub); margin:0 0 0 8px;')); box.appendChild(mk('div', `${b}（${nm(b)}）`, 'font-weight:bold; overflow-wrap:anywhere; margin-bottom:6px;'));
+        items.forEach((it, i) => {
+            const c = document.createElement('div'); c.className = 'rp-card'; c.style.marginTop = '8px'; c.style.borderLeftColor = '#ec4899';
+            const bb = document.createElement('b'); bb.textContent = i < 3 ? it[0] : LOVE_LABELS[i - 3]; c.appendChild(bb);
+            if (i < 3) { const v = mk('span', it[1], 'font-size:1.15rem; font-weight:bold; color:#fbbf24;'); c.appendChild(v); } else c.appendChild(document.createTextNode(it[1]));
+            box.appendChild(c);
+        });
+        box.appendChild(mk('p', '※ 当たりません。入口は軽く、結論は本人同士で。', 'font-size:0.72rem; color:var(--text-sub); margin:10px 0 0;'));
+        out.appendChild(box);
+        const bt = mk('button', '👥 この二人の相性（初デート）を測る'); bt.onclick = () => { document.getElementById('typeA').value = a; document.getElementById('typeB').value = b; document.getElementById('situation').value = '3'; showScreen('screen-compat'); }; out.appendChild(bt);
+        const sh = mk('button', '📤 恋愛査定書をシェア（画像）'); sh.style.background = '#d97706'; sh.onclick = () => shareCard('love'); out.appendChild(sh);
+        const xb = mk('button', '𝕏 に文章だけ投稿'); xb.className = 'btn-secondary'; xb.onclick = () => window.open(xUrl('love'), '_blank'); out.appendChild(xb);
+        const sk = [a, b].sort().join('|'); if (!state.seen.love[sk]) { state.seen.love[sk] = 1; saveState(); titleToast(); }
+        const aur = t => LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1];
+        shareData.love = { a, b, nameA: nm(a), nameB: nm(b), items, cfgA: { t: a, aura: aur(a), gender: "", blood: "", eto: null }, cfgB: { t: b, aura: aur(b), gender: "", blood: "", eto: null } };
+    }
     function mirrorCompat() {
         document.getElementById('typeA').value = myCalculatedType;
         document.getElementById('typeB').value = mirrorOf(myCalculatedType);
@@ -2411,7 +2512,7 @@
         }
         fr.appendChild(h); fr.appendChild(body);
         const tl = document.getElementById('dex-titles'); tl.innerHTML = '';
-        TITLE_DEFS.forEach(d => {
+        titleDefs().forEach(d => {
             const on = d[2](), p = document.createElement('p'); p.style.margin = '4px 0';
             p.textContent = (on ? '🏅 ' + d[0] : '🔒 ' + d[0]) + '　' + d[1]; if (!on) p.style.opacity = '.6';
             tl.appendChild(p);
@@ -3153,7 +3254,7 @@
         renderNext(typeA, typeB, sit.id, data.base_minutes != null ? data.base_minutes : currentLimit / (SIT_F[String(sit.id)] || 1));
         renderMission(typeA, typeB);
         const qm = questCheck(typeA, typeB, sit.id), qe = document.getElementById('res-quest'); qe.style.display = qm ? '' : 'none'; qe.textContent = qm;
-        refreshHerbBtn();
+        refreshHerbBtn(); titleToast();
         shareData.compat = { a: typeA, b: typeB, nameA: nameA, nameB: nameB, sitName: sit.name, comment: data.black_comment, commentBase: data.base_comment || data.black_comment, item: data.recovery_item };
         showScreen('screen-result');
         startCompatScene(typeA, typeB, currentLimit);
