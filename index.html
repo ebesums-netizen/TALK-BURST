@@ -356,6 +356,19 @@
         <p class="note">同じ ID で使える端末の数には、上限があります。</p>
     </div>
 
+    <!-- 動画で開く項目（ログインしていない人向けの関門） -->
+    <div id="screen-gate" class="screen">
+        <h3>🔒 動画を見ると開きます</h3>
+        <div class="result-box" style="margin-top:0;">
+            <p id="gate-name" style="font-weight:bold; margin:0 0 6px;"></p>
+            <p id="gate-text" style="margin:0; line-height:1.7;"></p>
+        </div>
+        <button id="gate-go" onclick="gateWatch()">▶ 動画を見て開く</button>
+        <p id="gate-msg" class="note" style="color:#fbbf24; display:none;"></p>
+        <button id="gate-login" class="btn-secondary" onclick="showLogin()" style="display:none">🔑 ログインする（ログイン中は動画なしで見られます）</button>
+        <button class="btn-secondary" onclick="showScreen('screen-menu')">戻る</button>
+    </div>
+
     <!-- 相性マトリクス（FEATURES.matrix）：16×16の収集表 -->
     <div id="screen-matrix" class="screen">
         <h3>🗺 相性マトリクス</h3>
@@ -643,14 +656,14 @@
     const FETCH_TIMEOUT_MS = 10000;
     const AD_BONUS_MINUTES = 30;
     // ★広告モード: "off"＝広告なし（全シチュエーション開放・広告ボタン非表示） / "demo"＝デモ（confirm/alert） / "live"＝本番（showRewardedAd の中身を実サービスに差し替える）
-    let ADS_MODE = "off";
+    let ADS_MODE = (typeof ADS_MODE_CONFIG === "string" && /^(off|demo|live)$/.test(ADS_MODE_CONFIG)) ? ADS_MODE_CONFIG : "off";   // config.js の ADS_MODE_CONFIG で切り替える（URLでは変えられない）
     let loginUser = null;   // ログイン中のユーザー（ログイン中は広告なし）
     function adFree() { return !!loginUser; }
     const adsOn = () => ADS_MODE !== "off" && !adFree();
     const isSitLocked = (sit) => adsOn() && !!sit.locked && !unlockedSituations.has(sit.id);
 
     // 広告の呼び出しはここ1か所。kind: "unlock"（シチュエーション解放）／"potion"（ポーション延長）。視聴が完了したら true
-    async function showRewardedAd(kind, name) {
+    async function showRewardedAd(kind, name) {   // kind：unlock／potion／gate（動画で開く項目）
         if (!adsOn()) return true;
         if (ADS_MODE === "demo") {
             if (kind === "unlock") return confirm(`「${name}」は広告視聴で解放されます。\n【デモ】15秒の動画広告を見ますか？`);
@@ -932,7 +945,7 @@
         function trackFor(id) {
             if (id === "screen-quiz" || id === "screen-scene" || id === "screen-profile") return "quiz";
             if (id === "screen-opening") return openingOn ? "opening" : null;   // 最初のタッチで音が解禁されてから流す
-            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love" || id === "screen-manual" || id === "screen-matrix") return "menu";
+            if (id === "screen-menu" || id === "screen-dex" || id === "screen-garden" || id === "screen-card" || id === "screen-love" || id === "screen-manual" || id === "screen-matrix" || id === "screen-gate") return "menu";
             if (id === "screen-compat" || id === "screen-rank") return "compat";
             if (id === "screen-result") return "verdict";
             if (id === "screen-my-result") return resultOk ? resultKey : null;
@@ -1814,9 +1827,9 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-06a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-08a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -1835,6 +1848,7 @@
         BOND_LEVELS: [0, 3, 8, 15, 25],   // 絆レベル1〜5に必要なポイント
         GUILD_RANKS: [[0, "見習い冒険者", "🥚"], [0.15, "ブロンズ冒険者", "🥉"], [0.3, "シルバー冒険者", "🥈"], [0.5, "ゴールド冒険者", "🥇"], [0.75, "プラチナ冒険者", "💎"], [1, "伝説のギルドマスター", "👑"]],   // ギルドカード：ランク（称号の総数×この割合を切り上げた数以上で、そのランク。称号13個なら 2・4・7・10・13）
         COMPAT_RANKS: [[58, "S", "奇跡の相性"], [44, "A", "戦友"], [34, "B", "安定の相棒"], [23, "C", "普通に楽しい"], [12, "D", "要・特効薬"], [0, "E", "危険域"]],   // 査定ランク：通常の酒場に換算した限界会話時間（分）がこの数以上でそのランク
+        GATE_SCOPE: "day",   // 動画で開いた項目を、いつまで開けておくか："day"＝その日のうち（日本時間）／"visit"＝このページを開いている間だけ
         HERB_MAX: 9,   // 薬草の持てる数
         QUEST_SPECIAL_EVERY: 7,   // 名物ペアの依頼が出る周期（日数の目安。日付から決まる）
         BOND_BONUS: [0, 2, 5, 9, 14],   // 絆ボーナス：絆レベル1〜5での、限界会話時間の加算（分）
@@ -2273,7 +2287,8 @@
         return (kind === "far" ? `${nm}の「${act}」ところが、最初は理解できない。` : `${nm}の「${act}」ところに、つい目が行く。`) + LOVE_TAIL[kind];
     }
     function loveTry(me, x) { document.getElementById('typeA').value = me; document.getElementById('typeB').value = x; showScreen('screen-compat'); }
-    function showLove(t) {
+    function showLove(t) { gateOpen('love', () => openLove(t)); }
+    function openLove(t) {
         const sel = document.getElementById('love-type');
         if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel.appendChild(o); });
         const sel2 = document.getElementById('love-partner');
@@ -2311,8 +2326,9 @@
         const m = MANUAL[t] || MANUAL.INTJ, labels = mode === "l" ? MANUAL_L : MANUAL_G, texts = mode === "l" ? m.l : m.g;
         return labels.map((lb, i) => [lb, texts[i] || ""]);
     }
-    function setManualMode(m) { manualMode = m; renderManual(); }
-    function showManual(t, mode) {
+    function setManualMode(m) { gateOpen(m === "l" ? "lover" : "manual", () => { manualMode = m; renderManual(); if (!document.getElementById('screen-manual').classList.contains('active')) showScreen('screen-manual'); }); }
+    function showManual(t, mode) { gateOpen(mode === "l" ? "lover" : "manual", () => openManual(t, mode)); }
+    function openManual(t, mode) {
         const sel = document.getElementById('mn-type');
         if (!sel.options.length) ALL_TYPES.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = `${x}（${(characters[x] || DEFAULT_CHARACTERS[x]).name}）`; sel.appendChild(o); });
         sel.value = t || topMine() || ALL_TYPES[0];
@@ -2351,6 +2367,40 @@
             if (tot <= AVAIL) return { fs, lh, tot };
         }
         return { fs: 22, lh: Math.round(22 * 1.4), tot: AVAIL + 1 };
+    }
+    // ---------- 動画で開く項目（ゲート）：ログインしていない人は、動画を見てから開く。ログイン中は動画なしで全部見られる ----------
+    // 対象は設定（Config の gatelove／gatelover／gatemanual／gatematrix）で選ぶ。広告モードが off のとき・ログイン中は、何も制限しない
+    const LIVE_AD_READY = false;   // 本物の動画（広告SDK）を showRewardedAd に接続したら true に。接続前は、ゲートを開けたままにして、誰も締め出さない
+    const GATE_DEFS = { love: ["恋愛査定所", "romance"], lover: ["恋人取扱説明書", "romance"], manual: ["取扱説明書", "manual"], matrix: ["相性マトリクス", "matrix"] };
+    const gateVisit = new Set();
+    const gateActive = () => adsOn() && (ADS_MODE === "demo" || LIVE_AD_READY);
+    function gateGroupUnlocked(group) {   // "day"：記録した日のうちだけ（日付が変わったら、また動画）。"visit"：このページを開いている間だけ
+        if (TB_CONFIG.GATE_SCOPE === "visit") return gateVisit.has(group);
+        try { const o = JSON.parse(localStorage.getItem("tb_gate") || "{}"); return o.day === todayJst() && !!(o.g && o.g[group]); } catch (e) { return gateVisit.has(group); }   // 端末に保存できないときだけ、メモリで代用
+    }
+    function gateLocked(key) { return gateActive() && featureOn('gate' + key) && !gateGroupUnlocked(GATE_DEFS[key][1]); }
+    function gateUnlock(group) {
+        gateVisit.add(group);
+        if (TB_CONFIG.GATE_SCOPE !== "visit") { try { const o = JSON.parse(localStorage.getItem("tb_gate") || "{}"), day = todayJst(), cur = o.day === day ? o : { day, g: {} }; cur.g = cur.g || {}; cur.g[group] = 1; localStorage.setItem("tb_gate", JSON.stringify(cur)); } catch (e) {} }
+        renderFeatures();
+    }
+    let gatePending = null;
+    function gateOpen(key, go) {
+        if (!gateLocked(key)) { go(); return; }
+        gatePending = { key, go };
+        const group = GATE_DEFS[key][1], names = Object.keys(GATE_DEFS).filter(k => GATE_DEFS[k][1] === group && featureOn('gate' + k)).map(k => GATE_DEFS[k][0]);
+        document.getElementById('gate-name').textContent = GATE_DEFS[key][0];
+        document.getElementById('gate-text').textContent = `動画（広告）を最後まで見ると、${TB_CONFIG.GATE_SCOPE === "visit" ? "このページを開いている間" : "今日いっぱい"}、${names.join("・")}が使えます。ログインしている人は、動画なしで見られます。`;
+        document.getElementById('gate-msg').style.display = 'none';
+        document.getElementById('gate-login').style.display = LOGIN_LINK ? '' : 'none';
+        showScreen('screen-gate');
+    }
+    async function gateWatch() {
+        const g = gatePending; if (!g) return;
+        const msg = document.getElementById('gate-msg'), btn = document.getElementById('gate-go'); msg.style.display = 'none'; btn.disabled = true;
+        let ok = false; try { ok = await showRewardedAd("gate", GATE_DEFS[g.key][0]); } finally { btn.disabled = false; }
+        if (!ok) { msg.textContent = '動画を最後まで見られませんでした。もう一度お試しください。'; msg.style.display = ''; return; }
+        gateUnlock(GATE_DEFS[g.key][1]); gatePending = null; g.go();
     }
     // ---------- 今日の依頼・薬草（FEATURES.quest） ----------
     // 依頼：日付から、その日の「ペア×シチュエーション」が決まる（全員同じ。端末内で計算）。数日に一度、名物ペアの依頼（報酬2）
@@ -2407,7 +2457,7 @@
     // ---------- 相性マトリクス（FEATURES.matrix）：16×16。測ったペアが、査定ランクの色で埋まる ----------
     let mxCache = {}, mxSel = null;
     const mxBase = (a, b) => { const k = [a, b].sort().join("-"); if (mxCache[k] == null) mxCache[k] = genCompat(a, b, "1").base_minutes; return mxCache[k]; };
-    function showMatrix() { mxSel = null; renderMatrix(); showScreen('screen-matrix'); titleToast(); }
+    function showMatrix() { gateOpen('matrix', () => { mxSel = null; renderMatrix(); showScreen('screen-matrix'); titleToast(); }); }
     function renderMatrix() {
         const tb = document.getElementById('mx-table'); tb.innerHTML = '';
         const done = (a, b) => !!dex.pairs[[a, b].sort().join("|")], nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
@@ -2543,6 +2593,7 @@
             document.getElementById('btn-love').style.display = featureOn('love') ? '' : 'none';
             document.getElementById('btn-manual').style.display = featureOn('manual') ? '' : 'none';
             document.getElementById('btn-matrix').style.display = featureOn('matrix') ? '' : 'none';
+            [['btn-love', '💘 恋愛査定所', 'love'], ['btn-manual', '📘 取扱説明書', 'manual'], ['btn-matrix', '🗺 相性マトリクス', 'matrix']].forEach(x => { document.getElementById(x[0]).textContent = x[1] + (gateLocked(x[2]) ? '　🔒 動画で開く' : ''); });
             renderQuest();   // ギルドカードは、会話お題・絆（mission）と同じスイッチ
             document.getElementById('btn-quick').textContent = on ? '⚡ クイック診断（全16問）' : '📜 職種診断を始める (全16問)';
             document.getElementById('btn-quick').className = on ? 'btn-secondary' : '';
