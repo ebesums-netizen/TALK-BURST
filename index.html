@@ -782,6 +782,7 @@
 
     // ---------- 状態 ----------
     let featureSheet = {};              // シート Config の機能フラグ（key → true/false）
+    let featureWho = {};                // シート Config の who 列（key → 誰に見せるか。空欄＝全員／LOGIN／グループ名）
     let scenes = [], missions = [];     // シートの Scenes / Missions（空なら内蔵データを使う。内蔵データは段階2・4で追加）
     let characters = JSON.parse(JSON.stringify(DEFAULT_CHARACTERS));
     let jobs = JSON.parse(JSON.stringify(JOBS)), baseAxis = Object.assign({}, BASE_AXIS);
@@ -1067,7 +1068,7 @@
         sideJobs = Object.assign({}, SIDE_JOBS); noSideJob = NO_SIDE_JOB; raceNames = Object.assign({}, RACE_NAMES); raceDefault = RACE_DEFAULT;
         for (const k in PROFILE_DEFAULT) PROFILE[k] = Object.assign({}, PROFILE_DEFAULT[k]);
         questions = DEFAULT_QUESTIONS.slice(); situations = DEFAULT_SITUATIONS.slice();
-        scenes = []; missions = []; featureSheet = {};
+        scenes = []; missions = []; featureSheet = {}; featureWho = {};
     }
 
     // シートの内容を検証してから採用（空欄・長すぎる・禁止語を含む行は読み飛ばし、内蔵データを維持）
@@ -1093,7 +1094,11 @@
             // 見出しの文字が崩れていても（先頭に余計な文字が付いても）、「key」「value」で終わる列を読む
             const kh = Object.keys(r).find(h => /key$/i.test(String(h).trim())), vh = Object.keys(r).find(h => /value$/i.test(String(h).trim()));
             const k = String(r.key != null ? r.key : (kh ? r[kh] : "")).trim().toLowerCase(), val = r.value != null ? r.value : (vh ? r[vh] : "");
-            if (/^[a-z][a-z0-9]{1,11}$/.test(k)) featureSheet[k] = (val === true || /^(true|1|on|yes|はい)$/i.test(String(val).trim()));
+            if (/^[a-z][a-z0-9]{1,11}$/.test(k)) {
+                featureSheet[k] = (val === true || /^(true|1|on|yes|はい)$/i.test(String(val).trim()));
+                const wh = Object.keys(r).find(h => /who$/i.test(String(h).trim())), w = String(r.who != null ? r.who : (wh ? r[wh] : "")).trim().toLowerCase();
+                if (w) featureWho[k] = w;   // who 列：誰に見せるか（空欄＝全員）
+            }
         });
         renderFeatures();
     }
@@ -1827,7 +1832,7 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-08a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-11a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -2579,10 +2584,26 @@
         const m = /[?&]on=([^&#]*)/.exec(location.search);
         return m ? m[1].split(",").filter(x => Object.prototype.hasOwnProperty.call(TB_CONFIG.FEATURES, x)) : [];
     })();
-    function featureOn(name) {
+    // 判定の順番：①マスター（URLの ?on= ＞ Config の value ＞ 初期値）がOFFなら全員OFF ②本人の deny ならOFF ③本人の allow ならON ④Config の who（空欄＝全員／LOGIN＝ログイン中／vip＝そのグループの人）
+    // ?on= は、マスターだけをONにできる（誰に見せるか、は外せない）。ログインしていない人は who が空欄の機能だけ
+    function featureMaster(name) {
         if (FEATURE_FORCE.indexOf(name) >= 0) return true;
         if (Object.prototype.hasOwnProperty.call(featureSheet, name)) return featureSheet[name];
         return Object.prototype.hasOwnProperty.call(TB_CONFIG.FEATURES, name) && !!TB_CONFIG.FEATURES[name];
+    }
+    function whoAllows(who) {
+        const w = String(who || "").trim().toLowerCase();
+        if (!w || w === "all") return true;
+        if (w === "login") return !!loginUser;
+        if (!loginUser) return false;
+        const g = loginUser.groups || [];
+        return w.split(",").map(x => x.trim()).filter(Boolean).some(x => g.indexOf(x) >= 0);
+    }
+    function featureOn(name) {
+        if (!featureMaster(name)) return false;
+        if (loginUser && (loginUser.deny || []).indexOf(name) >= 0) return false;
+        if (loginUser && (loginUser.allow || []).indexOf(name) >= 0) return true;
+        return Object.prototype.hasOwnProperty.call(featureWho, name) ? whoAllows(featureWho[name]) : true;
     }
     function renderFeatures() {   // 設定が変わったときに、メニューの表示を合わせる
         try {
@@ -3327,7 +3348,7 @@
     // ---------- ログイン（テストプレイ用のID。GASの users シートで管理。config.js の REQUIRE_LOGIN で、必須にできる） ----------
     const LOGIN_REQUIRED = (typeof REQUIRE_LOGIN !== "undefined") && !!REQUIRE_LOGIN;
     const LOGIN_LINK = (typeof REQUIRE_LOGIN !== "undefined") || /[?&]login=1(&|$)/.test(location.search);   // config.js があるとき（テスト期間）だけ、メニューに「ログイン」を出す
-    const LS_TOK = "tb_tok", LS_DEV = "tb_dev";
+    const LS_TOK = "tb_tok", LS_DEV = "tb_dev", LS_ACCESS = "tb_access";
     let loginStart = null, loginOnceMsg = "";
     const lsGet = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -3361,12 +3382,21 @@
     async function loadUser() {   // 保存したトークンが今も有効か、サーバーに確認する
         if (!lsGet(LS_TOK)) return false;
         const m = await loginApi("me");
-        if (m.id) { loginUser = { id: String(m.id), exp: String(m.exp || ""), dev: m.dev || null }; return true; }
-        if (m.offline) {   // 通信できないときは、期限内のトークンがあれば、そのまま使えるようにする
-            const o = tokenInfo(); if (o && o.i && o.e > Date.now()) { loginUser = { id: String(o.i), exp: "", dev: null, offline: true }; return true; }
+        if (m.id) {
+            const lst = v => (Array.isArray(v) ? v : []).map(x => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 100);
+            loginUser = { id: String(m.id), exp: String(m.exp || ""), dev: m.dev || null, groups: lst(m.groups), allow: lst(m.allow), deny: lst(m.deny) };
+            lsSet(LS_ACCESS, JSON.stringify({ id: loginUser.id, t: Date.now(), groups: loginUser.groups, allow: loginUser.allow, deny: loginUser.deny }));   // 通信できないときのために、最後に受け取った許可を保存
+            return true;
+        }
+        if (m.offline) {   // 通信できないときは、期限内のトークンがあれば、そのまま使えるようにする（許可は、24時間以内に保存したものだけ使う）
+            const o = tokenInfo(); if (o && o.i && o.e > Date.now()) {
+                let ac = {}; try { ac = JSON.parse(lsGet(LS_ACCESS) || "{}"); } catch (e) { ac = {}; }
+                const fresh = ac && ac.id === String(o.i) && Date.now() - Number(ac.t) < 86400000, pick = v => (fresh && Array.isArray(v)) ? v.map(x => String(x)).slice(0, 100) : [];
+                loginUser = { id: String(o.i), exp: "", dev: null, offline: true, groups: pick(ac.groups), allow: pick(ac.allow), deny: pick(ac.deny) }; return true;
+            }
             return false;
         }
-        loginOnceMsg = String(m.err || "ログインし直してください。"); lsDel(LS_TOK); return false;
+        loginOnceMsg = String(m.err || "ログインし直してください。"); lsDel(LS_TOK); lsDel(LS_ACCESS); return false;
     }
     function renderLogin() {   // メニューの「ログイン中」の表示と、広告の有無の反映
         const line = document.getElementById('login-line'), btn = document.getElementById('btn-login');
@@ -3377,6 +3407,7 @@
             a.onclick = ev => { ev.preventDefault(); logout(); }; line.appendChild(a); line.style.display = "";
         } else if (LOGIN_LINK) btn.style.display = "";
         try { initSituationOptions(); } catch (e) {}
+        try { renderFeatures(); } catch (e) {}   // ログイン・ログアウトで、誰に見せるか（who・許可・禁止）が変わる
     }
     function showLogin(msg) {
         const cur = document.querySelector('.screen.active');
@@ -3407,7 +3438,7 @@
         } finally { go.disabled = false; }
     }
     function logout() {
-        lsDel(LS_TOK); loginUser = null; renderLogin();
+        lsDel(LS_TOK); lsDel(LS_ACCESS); loginUser = null; renderLogin();
         if (LOGIN_REQUIRED) { document.documentElement.classList.add("gating"); showLogin("ログアウトしました。"); } else showScreen('screen-menu');
     }
     async function loginBoot() {   // 起動時：必須なら、確認が済むまでアプリを見せない
