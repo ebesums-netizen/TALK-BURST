@@ -135,6 +135,10 @@
 
         /* 職種の名称（文章の中でも見つけやすいように、太字＋色。FEATURES.namestyle で切り替え） */
         .jn { font-weight: 700; color: #7dd3fc; }
+        .jn.g1 { color: #7dd3fc; }   /* 水色：策士・賢者・総大将・魔術師の仲間 */
+        .jn.g2 { color: #86efac; }   /* 黄緑：占い師・語り部・勇者・精霊使いの仲間 */
+        .jn.g3 { color: #fcd34d; }   /* 金：隊長・聖騎士など堅実な仲間 */
+        .jn.g4 { color: #f9a8d4; }   /* ピンク：吟遊詩人・美食家など自由な仲間 */
         .op-bubble .jn { color: inherit; }
         .stage { border-radius: 10px; padding-top: 10px; text-align: center; border: 3px solid #3a2d4f; margin-bottom: 10px; transition: background .4s; background: #f1dfc0; overflow: hidden; }
         .stage .area { font-size: 0.8rem; font-weight: bold; color: #3a2d4f; }
@@ -1848,10 +1852,18 @@
     // ---------- 職種の名称を、文章の中でも見つけやすくする（FEATURES.namestyle。画面に出た文字の中の名称を、太字＋色の <span class="jn"> で包む） ----------
     const NAME_SKIP = 'script,style,select,option,textarea,input,canvas,svg,.jn,[data-nojn]';
     let nameRe = null, nameKey = '';
+    let nameGrp = {};
+    function typeGroup(t) { return t[1] === 'N' ? (t[2] === 'T' ? 'g1' : 'g2') : (t[3] === 'J' ? 'g3' : 'g4'); }   // 内部の分類だけで決める（画面には出さない）
     function nameRegex() {
-        const all = [];
-        Object.keys(DEFAULT_CHARACTERS).forEach(t => { all.push(tName(t)); all.push(DEFAULT_CHARACTERS[t].name); });
-        const names = [...new Set(all)].filter(n => n && n.length >= 3 && !/^[A-Z]{4}$/.test(n)).sort((a, b) => b.length - a.length);
+        const map = {};
+        const add = (n, t) => { if (n && n.length >= 3 && !/^[A-Z]{4}$/.test(n) && !map[n]) map[n] = typeGroup(t); };
+        Object.keys(DEFAULT_CHARACTERS).forEach(t => {
+            add(tName(t), t); add(DEFAULT_CHARACTERS[t].name, t);
+            try { (jobs[t] || []).forEach(n => add(n, t)); } catch (e) {}
+            try { (JOBS[t] || []).forEach(n => add(n, t)); } catch (e) {}
+        });
+        nameGrp = map;
+        const names = Object.keys(map).sort((a, b) => b.length - a.length);
         const key = names.join('|');
         if (key !== nameKey) { nameKey = key; nameRe = names.length ? new RegExp('(' + names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null; }
         return nameRe;
@@ -1866,7 +1878,7 @@
             const str = n.nodeValue, frag = document.createDocumentFragment(); let last = 0, m;
             while ((m = re.exec(str))) {
                 if (m.index > last) frag.appendChild(document.createTextNode(str.slice(last, m.index)));
-                const sp = document.createElement('span'); sp.className = 'jn'; sp.textContent = m[0]; frag.appendChild(sp); last = m.index + m[0].length;
+                const sp = document.createElement('span'); sp.className = 'jn ' + (nameGrp[m[0]] || ''); sp.textContent = m[0]; frag.appendChild(sp); last = m.index + m[0].length;
             }
             if (last < str.length) frag.appendChild(document.createTextNode(str.slice(last)));
             if (n.parentNode) n.parentNode.replaceChild(frag, n);
@@ -1875,7 +1887,7 @@
     let nameTimer = 0;
     function scheduleNames() { if (nameTimer) return; nameTimer = requestAnimationFrame(() => { nameTimer = 0; try { styleNames(); } catch (e) {} }); }
     try { new MutationObserver(scheduleNames).observe(document.body, { childList: true, subtree: true, characterData: true }); scheduleNames(); } catch (e) {}
-    const APP_VERSION = "2026-12-17c";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-17d";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
