@@ -133,6 +133,9 @@
             font-weight: bold;
         }
 
+        /* 職種の名称（文章の中でも見つけやすいように、太字＋色。FEATURES.namestyle で切り替え） */
+        .jn { font-weight: 700; color: #7dd3fc; }
+        .op-bubble .jn { color: inherit; }
         .stage { border-radius: 10px; padding-top: 10px; text-align: center; border: 3px solid #3a2d4f; margin-bottom: 10px; transition: background .4s; background: #f1dfc0; overflow: hidden; }
         .stage .area { font-size: 0.8rem; font-weight: bold; color: #3a2d4f; }
         .stage svg { display: block; margin: 0 auto; width: 170px; }
@@ -1842,9 +1845,39 @@
     function refreshCodeLabels() {   // 設定が変わったあと、プルダウンの文字も合わせる
         try { document.querySelectorAll('select option').forEach(o => { if (Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTERS, o.value)) o.textContent = tLabel(o.value); }); } catch (e) {}
     }
-    const APP_VERSION = "2026-12-17b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    // ---------- 職種の名称を、文章の中でも見つけやすくする（FEATURES.namestyle。画面に出た文字の中の名称を、太字＋色の <span class="jn"> で包む） ----------
+    const NAME_SKIP = 'script,style,select,option,textarea,input,canvas,svg,.jn,[data-nojn]';
+    let nameRe = null, nameKey = '';
+    function nameRegex() {
+        const all = [];
+        Object.keys(DEFAULT_CHARACTERS).forEach(t => { all.push(tName(t)); all.push(DEFAULT_CHARACTERS[t].name); });
+        const names = [...new Set(all)].filter(n => n && n.length >= 3 && !/^[A-Z]{4}$/.test(n)).sort((a, b) => b.length - a.length);
+        const key = names.join('|');
+        if (key !== nameKey) { nameKey = key; nameRe = names.length ? new RegExp('(' + names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null; }
+        return nameRe;
+    }
+    function styleNames(root) {
+        let on = true; try { on = featureOn('namestyle'); } catch (e) {}
+        const re = nameRegex(); if (!on || !re || !document.body) return;
+        const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.nodeValue.length >= 3 && n.parentElement && !n.parentElement.closest(NAME_SKIP)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+        const list = []; while (w.nextNode()) list.push(w.currentNode);
+        list.forEach(n => {
+            re.lastIndex = 0; if (!re.test(n.nodeValue)) return; re.lastIndex = 0;
+            const str = n.nodeValue, frag = document.createDocumentFragment(); let last = 0, m;
+            while ((m = re.exec(str))) {
+                if (m.index > last) frag.appendChild(document.createTextNode(str.slice(last, m.index)));
+                const sp = document.createElement('span'); sp.className = 'jn'; sp.textContent = m[0]; frag.appendChild(sp); last = m.index + m[0].length;
+            }
+            if (last < str.length) frag.appendChild(document.createTextNode(str.slice(last)));
+            if (n.parentNode) n.parentNode.replaceChild(frag, n);
+        });
+    }
+    let nameTimer = 0;
+    function scheduleNames() { if (nameTimer) return; nameTimer = requestAnimationFrame(() => { nameTimer = 0; try { styleNames(); } catch (e) {} }); }
+    try { new MutationObserver(scheduleNames).observe(document.body, { childList: true, subtree: true, characterData: true }); scheduleNames(); } catch (e) {}
+    const APP_VERSION = "2026-12-17c";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -2501,8 +2534,12 @@
     function mxNames() {   // 番号と職種名の対応表（まだ出会っていない職種は伏せる）
         if (!hideCode()) { const o = document.getElementById('mx-names'); if (o) o.style.display = 'none'; return; }
         let box = document.getElementById('mx-names');
-        if (!box) { box = document.createElement('div'); box.id = 'mx-names'; box.style.cssText = 'font-size:0.78rem; color:var(--text-sub); margin:8px 0; line-height:1.7;'; const w = document.getElementById('mx-wrap'); w.parentNode.insertBefore(box, w.nextSibling); }
-        box.style.display = ''; box.textContent = '冒険者登録番号：' + ALL_TYPES.map(t => `${regNo(t)} ${dex.types[t] ? tName(t) : '？？？'}`).join('／');
+        if (!box) { box = document.createElement('div'); box.id = 'mx-names'; box.style.cssText = 'font-size:0.9rem; color:var(--text-main); margin:10px 0; line-height:1.7;'; const w = document.getElementById('mx-wrap'); w.parentNode.insertBefore(box, w.nextSibling); }
+        box.style.display = ''; box.innerHTML = '';
+        const h = document.createElement('div'); h.textContent = '冒険者登録番号'; h.style.cssText = 'font-weight:bold; margin-bottom:2px;'; box.appendChild(h);
+        const ul = document.createElement('ul'); ul.style.cssText = 'margin:0; padding-left:1.4em;';
+        ALL_TYPES.forEach(t => { const li = document.createElement('li'); li.textContent = `${regNo(t)}　${dex.types[t] ? tName(t) : '？？？'}`; ul.appendChild(li); });
+        box.appendChild(ul);
     }
     function mxInfo(a, b) {
         const box = document.getElementById('mx-info'), done = !!dex.pairs[[a, b].sort().join("|")], rk = rankFromBase(mxBase(a, b));
