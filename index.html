@@ -1842,7 +1842,7 @@
     function refreshCodeLabels() {   // 設定が変わったあと、プルダウンの文字も合わせる
         try { document.querySelectorAll('select option').forEach(o => { if (Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTERS, o.value)) o.textContent = tLabel(o.value); }); } catch (e) {}
     }
-    const APP_VERSION = "2026-12-17a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-17b";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
         FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
@@ -2210,7 +2210,7 @@
         const earned = earnedTitles(), g = guildRank(earned.length), top = topMine();
         document.getElementById('gc-rank').textContent = `${g.rank[2]} ${g.rank[1]}`;
         document.getElementById('gc-next').textContent = g.need ? `次のランクまで あと${g.need}個の称号` : "最高ランク";
-        document.getElementById('gc-top').textContent = top ? `いちばん映した姿：${top}（${nm(top)}）×${dex.mine[top]}回` : "まだ診断していません。診断すると、ここに姿が映ります。";
+        document.getElementById('gc-top').textContent = top ? `いちばん映した姿：${tLabel(top)}×${dex.mine[top]}回` : "まだ診断していません。診断すると、ここに姿が映ります。";
         const hero = document.getElementById('gc-hero');
         hero.innerHTML = top ? heroSvg({ t: top, aura: LIGHT_TYPES.includes(top) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null }, 0, "idle", false) : "<div style='font-size:3rem;'>🥚</div>";
         const sv = hero.querySelector('svg'); if (sv) { sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:96px; height:auto; display:block;'; }   // 絵を小さな枠に収める
@@ -2230,7 +2230,7 @@
         ks.forEach(k => {
             const t = k.split("|"), xp = state.bond[k].xp, lv = bondLevel(xp), L = TB_CONFIG.BOND_LEVELS.length;
             const b = document.createElement('button'); b.className = 'btn-secondary'; b.style.cssText = 'text-align:left; white-space:normal; margin-top:6px;';
-            b.appendChild(mk('div', `${t[0]}（${nm(t[0])}） × ${t[1]}（${nm(t[1])}）`, 'font-weight:bold; font-size:0.9rem;'));
+            b.appendChild(mk('div', `${tLabel(t[0])} × ${tLabel(t[1])}`, 'font-weight:bold; font-size:0.9rem;'));
             b.appendChild(mk('div', `Lv${lv}「${TB_CONFIG.BOND_NAMES[lv - 1]}」 ${"★".repeat(lv)}${"☆".repeat(L - lv)}（${xp}点）` + (featureOn('bonus') && TB_CONFIG.BOND_BONUS[lv - 1] ? `　限界会話時間 +${TB_CONFIG.BOND_BONUS[lv - 1]}分` : ''), 'font-size:0.85rem;'));
             b.onclick = () => cardPair(k); bl.appendChild(b);
         });
@@ -2477,11 +2477,11 @@
         const tb = document.getElementById('mx-table'); tb.innerHTML = '';
         const done = (a, b) => !!dex.pairs[[a, b].sort().join("|")], nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
         const hr = document.createElement('tr'); hr.appendChild(document.createElement('th'));
-        ALL_TYPES.forEach(t => { const th = document.createElement('th'); th.textContent = t; th.style.cssText = 'writing-mode:vertical-rl; font-size:9px; font-weight:normal; color:var(--text-sub); padding:0 0 2px;'; hr.appendChild(th); });
+        ALL_TYPES.forEach(t => { const th = document.createElement('th'); th.textContent = hideCode() ? regNo(t) : t; th.style.cssText = 'writing-mode:vertical-rl; font-size:9px; font-weight:normal; color:var(--text-sub); padding:0 0 2px;'; hr.appendChild(th); });
         tb.appendChild(hr);
         const tally = { S: 0, A: 0, B: 0, C: 0, D: 0, E: 0 }; let n = 0, sp = 0;
         ALL_TYPES.forEach(a => {
-            const tr = document.createElement('tr'), lh = document.createElement('th'); lh.textContent = a; lh.style.cssText = 'font-size:9px; font-weight:normal; color:var(--text-sub); text-align:right; padding-right:3px;'; tr.appendChild(lh);
+            const tr = document.createElement('tr'), lh = document.createElement('th'); lh.textContent = hideCode() ? regNo(a) : a; lh.style.cssText = 'font-size:9px; font-weight:normal; color:var(--text-sub); text-align:right; padding-right:3px;'; tr.appendChild(lh);
             ALL_TYPES.forEach(b => {
                 const td = document.createElement('td'), ok = done(a, b), rk = rankFromBase(mxBase(a, b));
                 td.style.cssText = `width:26px; height:26px; min-width:26px; text-align:center; font-size:11px; font-weight:bold; border-radius:4px; cursor:pointer; ${ok ? `background:${RANK_COLORS[rk[1]]}; color:#1a1a24;` : 'background:#2a2a3a; color:#55556a;'}`;
@@ -2494,8 +2494,15 @@
             tb.appendChild(tr);
         });
         document.getElementById('mx-stat').textContent = `測った相性 ${n}/136　／　名物ペア ${sp}/${Object.keys(SPECIAL).length}　／　` + ['S', 'A', 'B', 'C', 'D', 'E'].map(k => `${k} ${tally[k]}`).join('・');
-        document.getElementById('mx-legend').textContent = '色＝査定ランク（S 奇跡の相性／A 戦友／B 安定の相棒／C 普通に楽しい／D 要・特効薬／E 危険域）。タップで詳しく（表は横にスクロールできます）。';
+        document.getElementById('mx-legend').textContent = '色＝査定ランク（S 奇跡の相性／A 戦友／B 安定の相棒／C 普通に楽しい／D 要・特効薬／E 危険域）。タップで詳しく（表は横にスクロールできます）。' + (hideCode() ? '　縦横の番号は、下の「冒険者登録番号」です。' : '');
+        mxNames();
         if (mxSel) mxInfo(mxSel[0], mxSel[1]); else document.getElementById('mx-info').style.display = 'none';
+    }
+    function mxNames() {   // 番号と職種名の対応表（まだ出会っていない職種は伏せる）
+        if (!hideCode()) { const o = document.getElementById('mx-names'); if (o) o.style.display = 'none'; return; }
+        let box = document.getElementById('mx-names');
+        if (!box) { box = document.createElement('div'); box.id = 'mx-names'; box.style.cssText = 'font-size:0.78rem; color:var(--text-sub); margin:8px 0; line-height:1.7;'; const w = document.getElementById('mx-wrap'); w.parentNode.insertBefore(box, w.nextSibling); }
+        box.style.display = ''; box.textContent = '冒険者登録番号：' + ALL_TYPES.map(t => `${regNo(t)} ${dex.types[t] ? tName(t) : '？？？'}`).join('／');
     }
     function mxInfo(a, b) {
         const box = document.getElementById('mx-info'), done = !!dex.pairs[[a, b].sort().join("|")], rk = rankFromBase(mxBase(a, b));
@@ -2557,8 +2564,8 @@
         ALL_TYPES.forEach(code => {
             const met = !!dex.types[code], c = characters[code] || DEFAULT_CHARACTERS[code];
             const d = document.createElement('div'); d.className = 'result-box'; d.style.cssText = 'margin:0; padding:8px; text-align:center;' + (met ? '' : 'opacity:.55;');
-            const a = document.createElement('div'); a.style.fontWeight = 'bold'; a.textContent = met ? code : '？？？？';
-            const b = document.createElement('div'); b.className = 'sub'; b.style.fontSize = '0.8rem'; b.textContent = met ? c.name : 'まだ出会っていない';
+            const a = document.createElement('div'); a.style.fontWeight = 'bold'; a.textContent = met ? (hideCode() ? c.name : code) : (hideCode() ? `No.${regNo(code)}　？？？` : '？？？？');
+            const b = document.createElement('div'); b.className = 'sub'; b.style.fontSize = '0.8rem'; b.textContent = met ? (hideCode() ? `冒険者登録番号 ${regNo(code)}` : c.name) : 'まだ出会っていない';
             d.appendChild(a); d.appendChild(b); grid.appendChild(d);
         });
         document.getElementById('dex-sum').textContent = `出会ったタイプ ${cnt(dex.types)}/${ALL_TYPES.length}　／　測った相性 ${cnt(dex.pairs)}組　／　なった職種 ${cnt(dex.jobs)}/${ALL_TYPES.length * 4}`;
@@ -3222,7 +3229,7 @@
                 const bd = document.createElement('span'); bd.className = 'bd'; bd.textContent = badges[i];
                 const ic = document.createElement('span'); ic.className = 'ic'; ic.innerHTML = miniHero(it.type);
                 const mid = document.createElement('span'); mid.className = 'mid';
-                const cd = document.createElement('div'); cd.className = 'cd'; cd.textContent = it.type;
+                const cd = document.createElement('div'); cd.className = 'cd'; cd.textContent = hideCode() ? '' : it.type; if (hideCode()) cd.style.display = 'none';
                 const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = characters[it.type].name;
                 const pl = document.createElement('div'); pl.className = 'pl'; pl.textContent = punchlineOf(it.comment);
                 mid.appendChild(cd); mid.appendChild(nm); if (pl.textContent) mid.appendChild(pl);
