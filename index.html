@@ -140,6 +140,11 @@
         .jn.g3 { color: #fcd34d; }   /* 金：隊長・聖騎士など堅実な仲間 */
         .jn.g4 { color: #f9a8d4; }   /* ピンク：吟遊詩人・美食家など自由な仲間 */
         .op-bubble .jn { color: inherit; }
+        /* 固有スキル（評価書のカード） */
+        .sk-name { font-size: 1.15rem; font-weight: bold; color: #fbbf24; margin: 4px 0 8px; }
+        .sk-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; font-size: 0.9rem; }
+        .sk-tag { flex: none; width: 3em; text-align: center; font-size: 0.74rem; font-weight: bold; border-radius: 6px; padding: 2px 0; color: #1a1a24; }
+        .sk-tag.ef { background: #34d399; } .sk-tag.co { background: #f87171; }
         /* 他の冒険者の証言（評価書のカード） */
         .voice-b { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); border-left: 3px solid var(--vc, #fbbf24); }
         .voice-w { font-size: 0.78rem; color: var(--text-sub); margin-bottom: 2px; }
@@ -551,6 +556,11 @@
                 <div class="rp-h">🗣 他の冒険者の証言</div>
                 <div id="rp-voice-rows"></div>
                 <p class="note" style="margin:6px 0 0;">※ ギルドの娯楽査定です。実在の人物・団体とは関係ありません。</p>
+            </div>
+            <div id="rp-skill" style="display:none;">
+                <div class="rp-h">⚔️ 固有スキル</div>
+                <div id="rp-skill-body"></div>
+                <p class="note" style="margin:6px 0 0;">※ ギルドの娯楽査定です。数字に根拠はありません。</p>
             </div>
             <div class="rp-h">📋 評価欄</div>
             <div id="rp-grid" class="rp-grid"></div>
@@ -1897,6 +1907,38 @@
         });
         box.style.display = '';
     }
+    // ---------- 固有スキル（FEATURES.skill）：職種ごとに スキル名・効果・代償。数字は娯楽。内部キーは職種の記号（画面には出さない） ----------
+    const SKILLS = {
+        INTJ: ["三手先の撤退", "想定外への対応力 ＋60%", "雑談の出口が見つかる確率 −30%"],
+        INTP: ["矛盾スキャン", "資料の誤り発見率 ＋70%", "返事が届くまでの時間 ＋3時間"],
+        ENTJ: ["三分編成", "役割分担の速度 ＋80%", "部下の残業 ＋2時間"],
+        ENTP: ["前提ちゃぶ台返し", "議論の勢い ＋40%", "友達が減る速度 ＋1"],
+        INFJ: ["裏の裏読み", "本音の的中率 ＋65%", "自分の疲労 ＋50%"],
+        INFP: ["世界観の召喚", "物語の説得力 ＋70%", "最初の一歩までの日数 ＋7日"],
+        ENFJ: ["場の温め直し", "全員の機嫌 ＋30%", "自分のHP −40%"],
+        ENFP: ["点火の呪文", "場の盛り上がり ＋60%", "終わっていない企画 ＋2件"],
+        ISTJ: ["期限の守護", "約束を守る確率 ＋90%", "予定外への耐性 −50%"],
+        ISFJ: ["先回りの盾", "周りの困りごと −50%", "自分の仕事 ＋3件"],
+        ESTJ: ["現場の立て直し", "混乱の収束速度 ＋80%", "雑談の議事録 ＋1枚"],
+        ESFJ: ["幹事の自動発動", "出欠の集まり ＋70%", "他人の不機嫌の背負い込み ＋1件"],
+        ISTP: ["無言の修理", "トラブルの解決速度 ＋70%", "説明の言葉 −80%"],
+        ISFP: ["なんとなくの審美眼", "配色のセンス ＋60%", "決めるまでの時間 ＋2倍"],
+        ESTP: ["度胸の一撃", "ピンチの突破率 ＋60%", "説明書の読了率 −90%"],
+        ESFP: ["宴の召喚", "場の盛り上がり ＋90%", "帰宅時刻 ＋2時間"],
+    };
+    function renderSkill() {
+        const box = document.getElementById('rp-skill'); if (!box) return;
+        const sk = SKILLS[myCalculatedType];
+        if (!featureOn('report') || !featureOn('skill') || !sk) { box.style.display = 'none'; return; }
+        const body = document.getElementById('rp-skill-body'); body.innerHTML = '';
+        const nm = document.createElement('div'); nm.className = 'sk-name'; nm.textContent = `【${sk[0]}】`; body.appendChild(nm);
+        [['効果', 'ef', sk[1]], ['代償', 'co', sk[2]]].forEach(r => {
+            const row = document.createElement('div'); row.className = 'sk-row';
+            const tag = document.createElement('span'); tag.className = 'sk-tag ' + r[1]; tag.textContent = r[0];
+            const tx = document.createElement('span'); tx.textContent = r[2]; row.appendChild(tag); row.appendChild(tx); body.appendChild(row);
+        });
+        box.style.display = '';
+    }
     function renderReport() {
         const on = featureOn('report'), g = id => document.getElementById(id);
         g('rp').style.display = on ? '' : 'none'; g('rp-actions').style.display = on ? '' : 'none';
@@ -1926,7 +1968,7 @@
         g('rp-newtitle').textContent = txt('my-newtitle');
         g('rp-more').style.display = 'none'; g('rp-more-btn').textContent = '▼ もっと見る';
         g('rp-manual').style.display = featureOn('manual') ? '' : 'none';
-        renderFuel(); renderVoice();
+        renderFuel(); renderVoice(); renderSkill();
     }
     function goToCompatWithMyType() {
         if (inviteMode && inviteFrom) {   // 招待から来た人：Aに誘った人、Bに自分
@@ -1988,9 +2030,9 @@
     let nameTimer = 0;
     function scheduleNames() { if (nameTimer) return; nameTimer = requestAnimationFrame(() => { nameTimer = 0; try { styleNames(); } catch (e) {} }); }
     try { new MutationObserver(scheduleNames).observe(document.body, { childList: true, subtree: true, characterData: true }); scheduleNames(); } catch (e) {}
-    const APP_VERSION = "2026-12-17f";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-17g";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true, fuel: false, voice: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true, fuel: false, voice: false, skill: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
