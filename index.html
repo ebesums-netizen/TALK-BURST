@@ -650,6 +650,7 @@
             <p id="res-quest" style="display:none; color:#34d399; font-weight:bold;"></p>
             <p id="res-bond-row" style="display:none;"><strong>絆ボーナス:</strong> <span id="res-bond"></span></p>
             <p id="res-rank-row" style="display:none;"><strong>査定ランク:</strong> <span id="res-rank"></span></p>
+            <p id="res-intro" class="note" style="display:none; font-style:italic; margin-bottom:4px;"></p>
             <p><strong>ブラック解説:</strong><br><span id="res-comment" style="line-height: 1.6;"></span></p>
             <p id="res-mirror" class="note" style="display:none; color:#fbbf24;"></p>
             <p id="res-note" class="note"></p>
@@ -818,6 +819,26 @@
         { id: "6", name: "家族LINEの返信地獄", locked: false }
     ];
 
+    // 新しい4つのシチュエーション（FEATURES.sit10 が ON のときだけ、一覧に加わる。番号は 7〜10）
+    const EXTRA_SITUATIONS = [
+        { id: "7", name: "二人旅の行き先決め", locked: false },
+        { id: "8", name: "同棲初日の家事分担", locked: true },
+        { id: "9", name: "深夜の長電話", locked: false },
+        { id: "10", name: "友達の結婚式の二次会準備", locked: true }
+    ];
+    // 舞台設定の導入（FEATURES.sit10 が ON のとき、相性の結果に1文で添える）
+    const SIT_INTRO = {
+        "1": "木製のジョッキが並ぶ、いつもの酒場。二人の席は、窓際の端だ。",
+        "2": "ギルドの監視板が真っ赤に染まった深夜。二人に、復旧の命令が下りた。",
+        "3": "待ち合わせの十分前。二人とも、すでにカフェの外で深呼吸をしている。",
+        "4": "ギルドの宴会の一か月前。「誰が幹事？」の声に、全員が下を向いた。",
+        "5": "満席の新幹線。偶然、二人の指定席は隣同士だった。",
+        "6": "家族LINEの通知が鳴り止まない。二人とも、既読を付けたばかりだ。",
+        "7": "二人旅の相談が始まった。候補は五つ。基準は、まだ一つも決まっていない。",
+        "8": "荷解きの終わった同棲初日の夜。ホワイトボードは、まだ真っ白だ。",
+        "9": "時計は午前一時。「そろそろ寝ようか」と言ってから、すでに一時間が過ぎた。",
+        "10": "友達の結婚式の二次会。幹事は二人。開催まで、あと三週間だ。"
+    };
     const AXIS_GROUPS = ["EI", "SN", "TF", "JP"];
     const AXIS_INFO = { EI: ["外向", "内向"], SN: ["現実", "直感"], TF: ["論理", "感情"], JP: ["計画", "柔軟"] };
 
@@ -1226,7 +1247,13 @@
         if (typeof renderInvite === 'function') renderInvite();
     }
 
+    function ensureSit10() {   // sit10 が ON なら新しい4つを加え、OFF なら外す（シートに同じ番号があれば、そちらを優先）
+        let on = false; try { on = featureOn('sit10'); } catch (e) {}
+        if (on) { const have = new Set(situations.map(x => x.id)); EXTRA_SITUATIONS.forEach(x => { if (!have.has(x.id)) situations.push(Object.assign({}, x)); }); }
+        else { situations = situations.filter(x => !EXTRA_SITUATIONS.some(e => e.id === x.id)); }
+    }
     function initSituationOptions() {
+        ensureSit10();
         ['situation', 'rank-sit'].forEach(id => {
             const sel = document.getElementById(id);
             const keep = sel.value;
@@ -2030,9 +2057,9 @@
     let nameTimer = 0;
     function scheduleNames() { if (nameTimer) return; nameTimer = requestAnimationFrame(() => { nameTimer = 0; try { styleNames(); } catch (e) {} }); }
     try { new MutationObserver(scheduleNames).observe(document.body, { childList: true, subtree: true, characterData: true }); scheduleNames(); } catch (e) {}
-    const APP_VERSION = "2026-12-17g";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-17h";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true, fuel: false, voice: false, skill: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true, fuel: false, voice: false, skill: false, sit10: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -2204,7 +2231,7 @@
         ["図鑑コンプリート", "16タイプすべてに出会う", () => cnt(dex.types) >= ALL_TYPES.length],
         ["相性ウォッチャー", "5組の相性を測る", () => cnt(dex.pairs) >= 5],
         ["ブラック鑑定士", "20組の相性を測る", () => cnt(dex.pairs) >= 20],
-        ["全シチュ制覇", "すべてのシチュエーションで相性を測る", () => situations.length > 0 && situations.every(s => dex.sits[s.id])],
+        ["全シチュ制覇", "すべてのシチュエーションで相性を測る", () => dex.titles.indexOf("全シチュ制覇") >= 0 || (situations.length > 0 && situations.every(s => dex.sits[s.id]))],
         ["鏡の向こうの住人", "鏡像ペアの相性を測る", () => !!dex.mirror],
         ["境界に立つ者", "軸が僅差の診断結果が出る（クイック診断は45〜55%／ダンジョン診断は3軸以上が3対2）", () => !!dex.edge],
         ["職種コレクター", "5種類の職種になる", () => cnt(dex.jobs) >= 5],
@@ -2445,7 +2472,7 @@
     const RANK_COLORS = { S: "#fbbf24", A: "#f97316", B: "#34d399", C: "#60a5fa", D: "#a78bfa", E: "#ef4444" };
     function rankFromBase(base) { const R = TB_CONFIG.COMPAT_RANKS; return R.find(r => base >= r[0]) || R[R.length - 1]; }
     let pairSits = {};   // この訪問で、ペアごとに測ったシチュエーション（次の一手の✓）
-    const SIT_SHORT = { "1": "酒場", "2": "デスマーチ", "3": "初デート", "4": "幹事決め", "5": "新幹線", "6": "家族LINE" };
+    const SIT_SHORT = { "1": "酒場", "2": "デスマーチ", "3": "初デート", "4": "幹事決め", "5": "新幹線", "6": "家族LINE", "7": "二人旅", "8": "同棲家事", "9": "深夜通話", "10": "二次会" };
     function renderNext(a, b, sitId, base) {
         const box = document.getElementById('nx-box'), rr = document.getElementById('res-rank-row');
         if (!featureOn('compat2')) { box.style.display = 'none'; rr.style.display = 'none'; return; }
@@ -2816,7 +2843,7 @@
     }
     function renderFeatures() {   // 設定が変わったときに、メニューの表示を合わせる
         try {
-            refreshCodeLabels();
+            refreshCodeLabels(); try { initSituationOptions(); } catch (e) {}
             const on = featureOn('dungeon');
             document.getElementById('btn-dungeon').style.display = on ? '' : 'none';
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
@@ -3287,7 +3314,7 @@
     };
     ENDS.same = ENDS.low;
     // シチュエーション別：限界時間の補正と、結論に添えるオチ（[ズレ大, 中, 小]）
-    const SIT_F = { "2": 0.5, "3": 0.8, "4": 0.9, "5": 0.6, "6": 1.3 };
+    const SIT_F = { "2": 0.5, "3": 0.8, "4": 0.9, "5": 0.6, "6": 1.3, "7": 1.2, "8": 0.7, "9": 1.5, "10": 0.9 };
     const SIT_END = {
         "2": { high: ["（その夜、サーバーより先に二人の会話が落ちた）", "（障害報告書の原因欄に「会話」と書かれた）", "（誰かが「原因は人間関係です」と書き込み、二人とも既読を付けた）"],
                mid: ["（復旧作業より、お互いの言い方への指摘が長引いた）", "（深夜二時、チャットだけが妙に丁寧になった）", "（復旧後の打ち上げ参加者に、二人の名前だけなかった）"],
@@ -3303,7 +3330,19 @@
                low: ["（新大阪に着く頃には、旅行の予定が三つ増えていた）", "（降りるとき、二人とも「あれ、もう着いた？」と言った）", "（車窓の景色より、二人の話のほうが速く流れた）"] },
         "6": { high: ["（既読スルーという名の最終兵器が発動した）", "（返信が来たのは、三日後のスタンプ一個だった）", "（既読の数だけが増え、誰も返信しなかった）"],
                mid: ["（「了解」のスタンプだけが、静かに行き交った）", "（既読は付いたが、返信は付かなかった）", "（返信の代わりに、犬のスタンプが送られてきた）"],
-               low: ["（通知が止まらず、スマホが熱を持った）", "（ついでに祖母のグループLINEにも拡散された）", "（返信のたびに、なぜか親戚の人数が増えていった）"] }
+               low: ["（通知が止まらず、スマホが熱を持った）", "（ついでに祖母のグループLINEにも拡散された）", "（返信のたびに、なぜか親戚の人数が増えていった）"] },
+        "7": { high: ["（結局、行き先は決まらず、二人とも家で旅行雑誌を読んだ）", "（候補地の数だけが増え、出発日は永遠に決まらなかった）", "（それぞれ別の旅行を計画し、旅行会社が二社入った）"],
+               mid: ["（最終的に「近場でいいか」で一致し、二人とも少しだけ寂しそうだった）", "（行き先は決まったが、起床時間で第二ラウンドが始まった）", "（予算の話に入る前に、どちらも「一旦持ち帰る」と言った）"],
+               low: ["（行き先が決まる前に、お土産の話で盛り上がっていた）", "（予定は一日目で満員になり、二日目は「何もしない日」に決まった）", "（気づけば、旅の計画が旅の本番より長くなっていた）"] },
+        "8": { high: ["（ホワイトボードの「担当」の欄に、「相談」とだけ書かれた）", "（掃除の頻度で、初日から条約交渉が始まった）", "（皿を洗うタイミングが、国境線になった）"],
+               mid: ["（分担表はできたが、「気づいた方がやる」の項目だけ誰も守らなかった）", "（ゴミ出しの曜日だけが、なぜか二人とも覚えていた）", "（一週間後に、分担表の改訂版が貼られた）"],
+               low: ["（家事をしながらの雑談で、気づけば部屋が全部片付いていた）", "（分担はすぐ決まり、余った時間でお茶を淹れた）", "（ホワイトボードの余白は、いつの間にか落書きで埋まった）"] },
+        "9": { high: ["（先に寝落ちした方が、朝まで「聞いていたよ」と言い張った）", "（「もう切るね」の後に、誰も切らなかった）", "（通話時間より、無言の時間のほうが長かった）"],
+               mid: ["（電話を切ったあと、二人とも同じタイミングで水を飲みに行った）", "（話題が尽きたので、天気予報を読み合った）", "（朝になって、何を話したか二人とも思い出せなかった）"],
+               low: ["（気づけば窓の外が明るくなり、朝ごはんの話をしていた）", "（バッテリーが切れたことだけが、二人を止めた）", "（「あと五分」が、朝まで続いた）"] },
+        "10": { high: ["（余興の内容で揉め、結局「無難なクイズ」に落ち着いた）", "（会場の候補が三つ出て、主役より先に幹事の二人が疲れた）", "（出席者リストの更新だけで、二人の週末が溶けた）"],
+                mid: ["（役割分担はできたが、当日の集合時間だけ二人で解釈が違った）", "（乾杯の挨拶を押し付け合い、最後はじゃんけんで決まった）", "（準備の途中で、二人とも「次はもっと早く決めよう」と言った）"],
+                low: ["（準備が終わる前に、当日の盛り上げ方の話で盛り上がった）", "（打ち合わせのはずが、二人で思い出話をしていた）", "（余興が練習の段階で、すでに完成度が高かった）"] }
     };
     // 名物ペアは手書き（{ISTJ} のように書くと、そのタイプの職種名が入る）
     const SPECIAL = {
@@ -3523,6 +3562,7 @@
         document.getElementById('res-situation').innerText = sit.name;
         document.getElementById('res-time').innerText = `${currentLimit} 分`;
         document.getElementById('res-comment').innerText = data.black_comment;
+        { const it = document.getElementById('res-intro'), intro = featureOn('sit10') ? (SIT_INTRO[String(sitId)] || '') : ''; it.textContent = intro ? '📖 ' + intro : ''; it.style.display = intro ? '' : 'none'; }
         document.getElementById('res-item').innerText = `特効薬: ${(!adsOn() && featureOn('quest')) ? String(data.recovery_item).replace(/（動画視聴）|\(動画視聴\)/g, '（薬草でも飲めます）') : data.recovery_item}`;   // 広告なし＋薬草のときは、動画視聴の案内を出さない
         document.getElementById('res-note').innerText =
             offline ? "※ 通信できなかったため、ブラック相性エンジンで自動査定しました。"
