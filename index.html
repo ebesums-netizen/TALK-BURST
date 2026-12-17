@@ -1171,7 +1171,7 @@
         selectR.innerHTML = '';
 
         for (const code in characters) {
-            const label = `${code}（${characters[code].name}）`;
+            const label = tLabel(code);
             [selectA, selectB, selectR].forEach(sel => {
                 const o = document.createElement('option');
                 o.value = code;
@@ -1543,7 +1543,7 @@
             let fs = 56; g.font = `bold ${fs}px ${F}`;
             while (fs > 34 && g.measureText(d.title).width > 900) { fs -= 2; g.font = `bold ${fs}px ${F}`; }   // 長いタイトルは文字を小さくして1行に収める
             let y = wrapText(g, d.title, W / 2, 180 + PH + 70, 900, Math.round(fs * 1.2), 2);
-            g.font = `38px ${F}`; g.fillStyle = "#ffd34e"; g.fillText(`${d.type}　${d.extra}`, W / 2, y + 8);
+            g.font = `38px ${F}`; g.fillStyle = "#ffd34e"; g.fillText(`${hideCode() ? '' : d.type + '　'}${d.extra}`, W / 2, y + 8);
             g.font = `bold 32px ${F}`; g.fillStyle = "#6ee7b7"; g.fillText(`副業：${d.sideJob}`, W / 2, y + 50);
             let yy = y + 96;
             const LIM = 1262;   // これより下に文字を置かない（下の #TALKBURST と重ならないように）
@@ -1555,7 +1555,8 @@
             g.drawImage(await svgToImage(heroSvg(d.cfgA, 0, "idle", false)), 120, yy, hw, hh);
             g.drawImage(await svgToImage(heroSvg(d.cfgB, 0, "idle", false)), 820, yy, hw, hh);
             g.textAlign = "center"; g.fillStyle = "#b0306a"; g.font = `bold 40px ${F}`; g.fillText("恋愛査定書", W / 2, 262);
-            g.fillStyle = "#1a1a24"; g.font = `bold 50px ${F}`; g.fillText(`${d.a} × ${d.b}`, W / 2, 330);
+            g.fillStyle = "#1a1a24"; const pairTxt = hideCode() ? `${d.nameA} × ${d.nameB}` : `${d.a} × ${d.b}`; let pf = 50; g.font = `bold ${pf}px ${F}`; while (pf > 24 && g.measureText(pairTxt).width > 560) { pf -= 2; g.font = `bold ${pf}px ${F}`; }   // 名前が長いときは文字を小さくして、絵にかぶらないようにする
+            g.fillText(pairTxt, W / 2, 330);
             g.fillStyle = "#6a5a4a"; g.font = `26px ${F}`; g.fillText("ギルドの娯楽査定（当たりません）", W / 2, 372);
             const items = d.items.map((it, i) => [LOVE_PLAIN[i], it[1]]), L = manualCardLayout(g, items, F); let y = 180 + PH + 60;
             g.textAlign = "left";
@@ -1571,7 +1572,7 @@
             g.textAlign = "left"; g.fillStyle = "#3a2d4f"; g.font = `bold 40px ${F}`; g.fillText(lover ? "恋人取扱説明書" : "冒険者取扱説明書", 300, 250);
             let nf = 46; g.font = `bold ${nf}px ${F}`; while (nf > 28 && g.measureText(d.name).width > 640) { nf -= 2; g.font = `bold ${nf}px ${F}`; }
             g.fillStyle = "#1a1a24"; g.fillText(d.name, 300, 310);
-            g.font = `28px ${F}`; g.fillStyle = "#6a5a4a"; g.fillText(`型番 ${d.t}　／　製造元 異世界ギルド`, 300, 360);
+            g.font = `28px ${F}`; g.fillStyle = "#6a5a4a"; g.fillText(`${hideCode() ? '冒険者登録番号 ' + regNo(d.t) : '型番 ' + d.t}　／　製造元 異世界ギルド`, 300, 360);
             const L = manualCardLayout(g, d.items, F); let y = 180 + PH + 60;
             d.items.forEach(it => {
                 g.font = `bold ${Math.round(L.fs * 1.0)}px ${F}`; g.fillStyle = lover ? "#ff9bc2" : "#ffd34e"; g.fillText(it[0], 90, y); y += Math.round(L.fs * 1.35);
@@ -1600,7 +1601,7 @@
         return c;
     }
     function shareText(kind) {
-        if (kind === "love") { const d = shareData.love; return d ? `${d.a}（${d.nameA}）と${d.b}（${d.nameB}）の恋愛査定書です。告白成功率はネタです。当たりません。 ${HASH}` : HASH; }
+        if (kind === "love") { const d = shareData.love; return d ? `${hideCode() ? d.nameA + 'と' + d.nameB : d.a + '（' + d.nameA + '）と' + d.b + '（' + d.nameB + '）'}の恋愛査定書です。告白成功率はネタです。当たりません。 ${HASH}` : HASH; }
         if (kind === "manual") { const d = shareData.manual; return d ? `「${d.name}」の${d.mode === "l" ? "恋人" : "冒険者"}取扱説明書です。ご使用前に、お読みください。 ${HASH}` : HASH; }
         if (kind === "my") { const d = shareData.my; return d ? `私は「${d.title}」でした！ ${HASH}` : HASH; }
         const d = shareData.compat; return d ? `${d.nameA}と${d.nameB}の限界会話時間は${currentLimit}分でした… ${HASH}` : HASH;
@@ -1754,7 +1755,7 @@
         myJob = (jobs[myCalculatedType] || [])[myAxisIdx] || charInfo.name;
         const axG = AXIS_GROUPS[myAxisIdx], axLetter = myCalculatedType[myAxisIdx];
 
-        document.getElementById('my-type-code').innerText = myCalculatedType;
+        document.getElementById('my-type-code').innerText = myCalculatedType; document.getElementById('my-type-code').parentNode.style.display = hideCode() ? 'none' : '';
         document.getElementById('my-class-name').innerText = myJob;
         document.getElementById('my-axis-note').innerText = `（${AXIS_INFO[axG][axLetter === axG[0] ? 0 : 1]}の傾向が一番強い）`;
         document.getElementById('my-catch').innerText = charInfo.catch;
@@ -1776,7 +1777,7 @@
     function renderBalance() {
         const rows = AXIS_GROUPS.map(g => {
             const p = myBalance[g] != null ? myBalance[g] : 50, [a, b] = AXIS_INFO[g];
-            return `<div class="bal-row"><div class="bal-l"><span>${a}(${g[0]}) ${p}%</span><span>${100 - p}% ${b}(${g[1]})</span></div><div class="bal"><i style="width:${p}%"></i></div></div>`;
+            return `<div class="bal-row"><div class="bal-l"><span>${a}${hideCode() ? '' : '(' + g[0] + ')'} ${p}%</span><span>${100 - p}% ${b}${hideCode() ? '' : '(' + g[1] + ')'}</span></div><div class="bal"><i style="width:${p}%"></i></div></div>`;
         }).join("");
         document.getElementById('my-balance').innerHTML = `<div class="bal-t">性格バランス</div>${rows}`;
     }
@@ -1798,7 +1799,7 @@
         const mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
         g('rp-no').textContent = `№ TB-${mm}${dd}-${(hashStr(t + now.getFullYear() + mm + dd) % 4096).toString(16).toUpperCase().padStart(3, '0')}`;
         g('rp-title').textContent = txt('my-title');
-        g('rp-type').textContent = t; g('rp-job').textContent = txt('my-class-name');
+        g('rp-type').textContent = hideCode() ? `登録番号 ${regNo(t)}` : t; g('rp-job').textContent = txt('my-class-name');
         g('rp-tag').textContent = '気質：' + txt('my-catch');
         g('rp-label').textContent = GUILD_LABEL[t] || '';
         g('rp-stats').innerHTML = AXIS_GROUPS.map(ax => {
@@ -1832,9 +1833,18 @@
 
     // ---------- 図鑑・称号・鏡像・揺らぎ・17番目の欠片（記録はこの端末の localStorage だけ） ----------
     // ---------- 調整用の設定（あとから使い心地を直すときは、まずここの数字とフラグを変える） ----------
-    const APP_VERSION = "2026-12-11a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    // ---------- タイプ記号（INTJ など4文字）の表示（FEATURES.hidecode：ON＝職種名だけを出す。初期値ON。戻すときは Config で hidecode を FALSE） ----------
+    function hideCode() { try { return featureOn('hidecode'); } catch (e) { return true; } }   // 設定の読み込み前でも、先に隠す側へ倒す
+    function tName(t) { try { return (characters[t] || DEFAULT_CHARACTERS[t]).name; } catch (e) { return String(t); } }
+    function tLabel(t) { const n = tName(t); return hideCode() ? n : `${t}（${n}）`; }
+    function tShort(t) { return hideCode() ? tName(t) : t; }
+    function regNo(t) { const i = Object.keys(DEFAULT_CHARACTERS).indexOf(t); return i < 0 ? "--" : String(i + 1).padStart(2, "0"); }
+    function refreshCodeLabels() {   // 設定が変わったあと、プルダウンの文字も合わせる
+        try { document.querySelectorAll('select option').forEach(o => { if (Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTERS, o.value)) o.textContent = tLabel(o.value); }); } catch (e) {}
+    }
+    const APP_VERSION = "2026-12-17a";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
@@ -2063,7 +2073,7 @@
         dex.types[t] = 1; dex.mine[t] = (dex.mine[t] || 0) + 1; if (job) dex.jobs[job] = 1;
         if (edgeAxes().length) dex.edge = 1;
         const mir = mirrorOf(t), c = characters[mir] || DEFAULT_CHARACTERS[mir];
-        document.getElementById('my-mirror').textContent = `${mir}（${c.name}）— 4軸すべて逆のタイプ`;
+        document.getElementById('my-mirror').textContent = `${hideCode() ? c.name : mir + '（' + c.name + '）'}— 4軸すべて逆のタイプ`;
         const ea = edgeAxes();
         document.getElementById('my-edge-row').style.display = ea.length ? '' : 'none';
         document.getElementById('my-edge').textContent = edgeLabel();
@@ -2295,9 +2305,9 @@
     function showLove(t) { gateOpen('love', () => openLove(t)); }
     function openLove(t) {
         const sel = document.getElementById('love-type');
-        if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel.appendChild(o); });
+        if (!sel.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = tLabel(t); sel.appendChild(o); });
         const sel2 = document.getElementById('love-partner');
-        if (!sel2.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = `${t}（${(characters[t] || DEFAULT_CHARACTERS[t]).name}）`; sel2.appendChild(o); });
+        if (!sel2.options.length) ALL_TYPES.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = tLabel(t); sel2.appendChild(o); });
         sel.value = t || topMine() || ALL_TYPES[0];
         renderLove(); showScreen('screen-love');
     }
@@ -2308,10 +2318,10 @@
         const card = (x, kind, stars, head) => {
             const d = document.createElement('div'); d.className = 'result-box'; d.style.marginTop = '8px';
             d.appendChild(mk('div', `${head}　${"★".repeat(stars)}${"☆".repeat(5 - stars)}`, 'font-size:0.85rem; color:#fbbf24;'));
-            d.appendChild(mk('div', `${x}（${nm(x)}）`, 'font-weight:bold; margin:2px 0 6px;'));
+            d.appendChild(mk('div', tLabel(x), 'font-weight:bold; margin:2px 0 6px;'));
             d.appendChild(mk('div', loveReason(x, kind), 'line-height:1.7; font-size:0.92rem;'));
-            const b = mk('button', `👥 ${x}との相性を測る`); b.className = 'btn-secondary'; b.style.marginTop = '8px'; b.onclick = () => loveTry(me, x); d.appendChild(b);
-            const b2 = mk('button', `💘 ${x}との恋愛査定書を作る`); b2.className = 'btn-secondary'; b2.onclick = () => { document.getElementById('love-partner').value = x; renderLove2(); document.getElementById('love2-out').scrollIntoView({ block: 'start' }); }; d.appendChild(b2);
+            const b = mk('button', `👥 ${tShort(x)}との相性を測る`); b.className = 'btn-secondary'; b.style.marginTop = '8px'; b.onclick = () => loveTry(me, x); d.appendChild(b);
+            const b2 = mk('button', `💘 ${tShort(x)}との恋愛査定書を作る`); b2.className = 'btn-secondary'; b2.onclick = () => { document.getElementById('love-partner').value = x; renderLove2(); document.getElementById('love2-out').scrollIntoView({ block: 'start' }); }; d.appendChild(b2);
             return d;
         };
         const tg = loveTargets(me);
@@ -2335,7 +2345,7 @@
     function showManual(t, mode) { gateOpen(mode === "l" ? "lover" : "manual", () => openManual(t, mode)); }
     function openManual(t, mode) {
         const sel = document.getElementById('mn-type');
-        if (!sel.options.length) ALL_TYPES.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = `${x}（${(characters[x] || DEFAULT_CHARACTERS[x]).name}）`; sel.appendChild(o); });
+        if (!sel.options.length) ALL_TYPES.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = tLabel(x); sel.appendChild(o); });
         sel.value = t || topMine() || ALL_TYPES[0];
         manualMode = mode || "g";
         renderManual(); showScreen('screen-manual');
@@ -2347,7 +2357,7 @@
         const lover = manualMode === "l";
         document.getElementById('mn-tab-g').className = lover ? 'btn-secondary' : ''; document.getElementById('mn-tab-l').className = lover ? '' : 'btn-secondary';
         const head = document.createElement('div'); head.className = 'rp-head';
-        head.appendChild(mk('span', lover ? '📘 恋人取扱説明書' : '📘 冒険者取扱説明書')); head.appendChild(mk('span', `型番 ${t}`)); doc.appendChild(head);
+        head.appendChild(mk('span', lover ? '📘 恋人取扱説明書' : '📘 冒険者取扱説明書')); head.appendChild(mk('span', hideCode() ? `冒険者登録番号 ${regNo(t)}` : `型番 ${t}`)); doc.appendChild(head);
         const top = document.createElement('div'); top.style.cssText = 'display:flex; align-items:center; gap:10px;';
         const hero = document.createElement('div'); hero.style.cssText = 'flex:0 0 72px;';
         hero.innerHTML = heroSvg({ t, aura: LIGHT_TYPES.includes(t) ? AUR.light[1] : AUR.dark[1], gender: "", blood: "", eto: null }, 0, "idle", false);
@@ -2427,7 +2437,7 @@
         const day = todayJst(), done = state.quest.day === day && !!state.quest.done, nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name;
         box.style.display = '';
         document.getElementById('quest-tag').textContent = q.special ? '✨ 名物ペアの依頼' : '';
-        document.getElementById('quest-text').textContent = `${nm(q.a)}（${q.a}）と${nm(q.b)}（${q.b}）を、「${q.sitName}」で査定せよ。報酬：薬草 ${q.reward}`;
+        document.getElementById('quest-text').textContent = (hideCode() ? `${nm(q.a)}と${nm(q.b)}を、「${q.sitName}」で査定せよ。報酬：薬草 ${q.reward}` : `${nm(q.a)}（${q.a}）と${nm(q.b)}（${q.b}）を、「${q.sitName}」で査定せよ。報酬：薬草 ${q.reward}`);
         document.getElementById('quest-go').style.display = done ? 'none' : '';
         document.getElementById('quest-sub').textContent = (done ? '✅ 達成！ 今日の依頼は完了。また明日。　' : '') + `🌿 薬草 ${state.herb.n}/${TB_CONFIG.HERB_MAX}　／　依頼の達成 ${state.quest.total}回`;
     }
@@ -2491,7 +2501,7 @@
         const box = document.getElementById('mx-info'), done = !!dex.pairs[[a, b].sort().join("|")], rk = rankFromBase(mxBase(a, b));
         const nm = t => (characters[t] || DEFAULT_CHARACTERS[t]).name; box.innerHTML = ''; box.style.display = '';
         const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
-        box.appendChild(mk('div', `${a}（${nm(a)}） × ${b}（${nm(b)}）`, 'font-weight:bold;'));
+        box.appendChild(mk('div', `${tLabel(a)} × ${tLabel(b)}`, 'font-weight:bold;'));
         box.appendChild(mk('div', done ? `査定ランク ${rk[1]}「${rk[2]}」${SPECIAL[[a, b].sort().join("-")] ? '　✨名物ペア' : ''}` : '？？？　まだ測っていません', 'margin:4px 0 8px;'));
         const bt = mk('button', '👥 このペアを測る'); bt.className = 'btn-secondary'; bt.style.marginTop = '0';
         bt.onclick = () => { document.getElementById('typeA').value = a; document.getElementById('typeB').value = b; showScreen('screen-compat'); };
@@ -2521,7 +2531,7 @@
         const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
         const box = document.createElement('div'); box.className = 'rp'; box.style.marginTop = '10px';
         const head = document.createElement('div'); head.className = 'rp-head'; head.appendChild(mk('span', '💘 恋愛査定書')); head.appendChild(mk('span', 'ギルドの娯楽査定')); box.appendChild(head);
-        box.appendChild(mk('div', `${a}（${nm(a)}）`, 'font-weight:bold; overflow-wrap:anywhere;')); box.appendChild(mk('div', '×', 'color:var(--text-sub); margin:0 0 0 8px;')); box.appendChild(mk('div', `${b}（${nm(b)}）`, 'font-weight:bold; overflow-wrap:anywhere; margin-bottom:6px;'));
+        box.appendChild(mk('div', tLabel(a), 'font-weight:bold; overflow-wrap:anywhere;')); box.appendChild(mk('div', '×', 'color:var(--text-sub); margin:0 0 0 8px;')); box.appendChild(mk('div', tLabel(b), 'font-weight:bold; overflow-wrap:anywhere; margin-bottom:6px;'));
         items.forEach((it, i) => {
             const c = document.createElement('div'); c.className = 'rp-card'; c.style.marginTop = '8px'; c.style.borderLeftColor = '#ec4899';
             const bb = document.createElement('b'); bb.textContent = i < 3 ? it[0] : LOVE_LABELS[i - 3]; c.appendChild(bb);
@@ -2607,6 +2617,7 @@
     }
     function renderFeatures() {   // 設定が変わったときに、メニューの表示を合わせる
         try {
+            refreshCodeLabels();
             const on = featureOn('dungeon');
             document.getElementById('btn-dungeon').style.display = on ? '' : 'none';
             document.getElementById('btn-garden').style.display = featureOn('garden') ? '' : 'none';
@@ -2993,17 +3004,19 @@
     // ---------- 招待リンク（?a=タイプ。タイプ記号だけをURLに入れる） ----------
     let inviteFrom = null, inviteMode = false;
     function parseInvite() {
-        const m = /[?&]a=([A-Za-z]{4})(&|#|$)/.exec(location.search);
+        const mg = /[?&]g=(\d{1,2})(&|#|$)/.exec(location.search);   // 新しい招待リンク：?g=01〜16（登録番号）
+        if (mg) { const k = Object.keys(DEFAULT_CHARACTERS)[parseInt(mg[1], 10) - 1]; if (k) return k; }
+        const m = /[?&]a=([A-Za-z]{4})(&|#|$)/.exec(location.search);   // 古い招待リンク（?a=記号）も読めるようにしておく
         const code = m ? m[1].toUpperCase() : null;
         return code && Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTERS, code) ? code : null;   // 16タイプ以外は無視
     }
-    function inviteUrl(code) { return location.href.split(/[?#]/)[0] + "?a=" + code; }
+    function inviteUrl(code) { return location.href.split(/[?#]/)[0] + (hideCode() ? "?g=" + regNo(code) : "?a=" + code); }
     function renderInvite() {
         const box = document.getElementById('invite-box');
         if (!box) return;
         if (!inviteFrom) { box.style.display = 'none'; return; }
         const c = characters[inviteFrom] || DEFAULT_CHARACTERS[inviteFrom];
-        document.getElementById('invite-text').textContent = `${c.name}（${inviteFrom}）から、相性を測ろうと誘われています！`;
+        document.getElementById('invite-text').textContent = `${hideCode() ? c.name : c.name + '（' + inviteFrom + '）'}から、相性を測ろうと誘われています！`;
         box.style.display = '';
     }
     function inviteDiagnose() { inviteMode = true; if (featureOn('dungeon')) startDungeon(); else startDiagnosis(); }
@@ -3199,7 +3212,7 @@
         body.innerHTML = '';
         const base = document.createElement('div'); base.className = 'rank-base';
         const bi = document.createElement('div'); bi.className = 'ic'; bi.innerHTML = miniHero(t);
-        const bt = document.createElement('div'); bt.style.cssText = 'overflow-wrap:anywhere;text-wrap:balance'; bt.textContent = `${t}　${characters[t].name}　の相性`;
+        const bt = document.createElement('div'); bt.style.cssText = 'overflow-wrap:anywhere;text-wrap:balance'; bt.textContent = `${hideCode() ? '' : t + '　'}${characters[t].name}　の相性`;
         base.appendChild(bi); base.appendChild(bt); body.appendChild(base);
         const section = (title, items, badges, cls) => {
             const h = document.createElement('div'); h.className = 'rank-h'; h.textContent = title; body.appendChild(h);
@@ -3307,7 +3320,7 @@
 
         const nameA = characters[typeA] ? characters[typeA].name : "";
         const nameB = characters[typeB] ? characters[typeB].name : "";
-        document.getElementById('res-pair').innerText = `${typeA}（${nameA}） × ${typeB}（${nameB}）`;
+        document.getElementById('res-pair').innerText = hideCode() ? `${nameA || tName(typeA)} × ${nameB || tName(typeB)}` : `${typeA}（${nameA}） × ${typeB}（${nameB}）`;
         document.getElementById('res-situation').innerText = sit.name;
         document.getElementById('res-time').innerText = `${currentLimit} 分`;
         document.getElementById('res-comment').innerText = data.black_comment;
