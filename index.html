@@ -140,6 +140,19 @@
         .jn.g3 { color: #fcd34d; }   /* 金：隊長・聖騎士など堅実な仲間 */
         .jn.g4 { color: #f9a8d4; }   /* ピンク：吟遊詩人・美食家など自由な仲間 */
         .op-bubble .jn { color: inherit; }
+        /* 他の冒険者の証言（評価書のカード） */
+        .voice-b { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); border-left: 3px solid var(--vc, #fbbf24); }
+        .voice-w { font-size: 0.78rem; color: var(--text-sub); margin-bottom: 2px; }
+        .voice-t { font-size: 0.9rem; line-height: 1.7; }
+        /* 会話燃費（評価書のカード） */
+        .fuel-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.86rem; }
+        .fuel-l { width: 5.8em; flex: none; }
+        .fuel-bar { flex: 1; height: 10px; background: rgba(255,255,255,0.14); border-radius: 6px; overflow: hidden; }
+        .fuel-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+        .fuel-n { width: 2.2em; text-align: right; font-size: 0.78rem; color: var(--text-sub); flex: none; }
+        .fuel-r { width: 1.8em; text-align: center; font-weight: bold; border-radius: 6px; padding: 1px 0; color: #1a1a24; flex: none; }
+        .fuel-r.rS { background: #fbbf24; } .fuel-r.rA { background: #34d399; } .fuel-r.rB { background: #60a5fa; }
+        .fuel-r.rC { background: #cbd5e1; } .fuel-r.rD { background: #fb923c; } .fuel-r.rE { background: #f87171; }
         .stage { border-radius: 10px; padding-top: 10px; text-align: center; border: 3px solid #3a2d4f; margin-bottom: 10px; transition: background .4s; background: #f1dfc0; overflow: hidden; }
         .stage .area { font-size: 0.8rem; font-weight: bold; color: #3a2d4f; }
         .stage svg { display: block; margin: 0 auto; width: 170px; }
@@ -528,6 +541,17 @@
             <div class="rp-label"><span style="font-size:0.74rem; color:var(--text-sub); display:block; font-weight:normal;">ギルド総評</span><span id="rp-label"></span></div>
             <div class="rp-h">📊 能力値</div>
             <div id="rp-stats"></div>
+            <div id="rp-fuel" style="display:none;">
+                <div class="rp-h">🔋 会話燃費</div>
+                <div id="rp-fuel-rows"></div>
+                <div id="rp-fuel-say" style="margin-top:8px; font-size:0.88rem; line-height:1.7;"></div>
+                <p class="note" style="margin:6px 0 0;">※ ギルドの娯楽査定です。数字に根拠はありません。</p>
+            </div>
+            <div id="rp-voice" style="display:none;">
+                <div class="rp-h">🗣 他の冒険者の証言</div>
+                <div id="rp-voice-rows"></div>
+                <p class="note" style="margin:6px 0 0;">※ ギルドの娯楽査定です。実在の人物・団体とは関係ありません。</p>
+            </div>
             <div class="rp-h">📋 評価欄</div>
             <div id="rp-grid" class="rp-grid"></div>
             <div id="rp-extra"></div>
@@ -1797,6 +1821,82 @@
         m.style.display = open ? '' : 'none';
         document.getElementById('rp-more-btn').textContent = open ? '▲ 閉じる' : '▼ もっと見る';
     }
+    // ---------- 会話燃費（FEATURES.fuel）：4軸の割合から、5つの耐性を決まった式で出す。平均50のまわりを2倍に広げて、差を見やすくする ----------
+    const FUEL_ITEMS = [
+        { key: 'chat', name: '雑談耐性', f: b => .5 * b.E + .25 * b.S + .25 * b.P,
+          hi: '雑談なら何時間でも延命できる。中身は残らないが、場は温まる。', lo: '中身のない雑談は魔力の消耗が激しい。天気の話は3往復が限界。' },
+        { key: 'quiet', name: '沈黙耐性', f: b => .6 * b.I + .2 * b.T + .2 * b.S,
+          hi: '沈黙を気まずいと思わない。静かな時間こそ、あなたの回復魔法。', lo: '沈黙が続くと、つい何か話してしまう。間を持たせようとして疲れる。' },
+        { key: 'meet', name: '会議耐性', f: b => .4 * b.J + .4 * b.T + .2 * b.E,
+          hi: '会議の席でこそ輝く。議題と時間配分を、無意識に守っている。', lo: '長い会議では、気づくと心が旅に出ている。議題は後で読み返すタイプ。' },
+        { key: 'party', name: '飲み会耐性', f: b => .6 * b.E + .2 * b.P + .2 * b.F,
+          hi: '宴の席ではHPが減らない。二次会の案内係が天職。', lo: '飲み会は、開始30分で帰宅したくなる。参加した時点で、すでに偉い。' },
+        { key: 'love', name: '恋愛耐性', f: b => .4 * b.F + .3 * b.N + .15 * b.E + .15 * b.P,
+          hi: '気持ちの機微を読む力が高い。距離の詰め方が、ほどよく上手い。', lo: '気持ちを言葉にするのに時間がかかる。伝わるまで、少し長旅になる。' }
+    ];
+    function fuelRank(x) { return x >= 85 ? 'S' : x >= 70 ? 'A' : x >= 55 ? 'B' : x >= 40 ? 'C' : x >= 25 ? 'D' : 'E'; }
+    function fuelScores(bal) {   // bal：{EI,SN,TF,JP}＝外向・現実・論理・計画の割合(%)
+        const v = k => (bal && bal[k] != null) ? bal[k] : 50;
+        const b = { E: v('EI'), S: v('SN'), T: v('TF'), J: v('JP') }; b.I = 100 - b.E; b.N = 100 - b.S; b.F = 100 - b.T; b.P = 100 - b.J;
+        return FUEL_ITEMS.map(it => { const score = Math.max(0, Math.min(100, Math.round(50 + (it.f(b) - 50) * 2))); return { key: it.key, name: it.name, score, rank: fuelRank(score), hi: it.hi, lo: it.lo }; });
+    }
+    function renderFuel() {
+        const box = document.getElementById('rp-fuel'); if (!box) return;
+        if (!featureOn('report') || !featureOn('fuel')) { box.style.display = 'none'; return; }
+        const rows = document.getElementById('rp-fuel-rows'); rows.innerHTML = '';
+        const list = fuelScores(myBalance);
+        list.forEach(x => {
+            const r = document.createElement('div'); r.className = 'fuel-row';
+            const l = document.createElement('span'); l.className = 'fuel-l'; l.textContent = x.name;
+            const bar = document.createElement('div'); bar.className = 'fuel-bar'; const i = document.createElement('i'); i.style.width = x.score + '%'; bar.appendChild(i);
+            const n = document.createElement('span'); n.className = 'fuel-n'; n.textContent = x.score;
+            const k = document.createElement('span'); k.className = 'fuel-r r' + x.rank; k.textContent = x.rank;
+            r.appendChild(l); r.appendChild(bar); r.appendChild(n); r.appendChild(k); rows.appendChild(r);
+        });
+        let hi = 0, lo = 0; list.forEach((x, idx) => { if (x.score > list[hi].score) hi = idx; if (x.score < list[lo].score) lo = idx; });
+        const say = document.getElementById('rp-fuel-say'); say.innerHTML = '';
+        const line = (icon, x, text) => { const d = document.createElement('div'); d.style.marginBottom = '4px'; const b = document.createElement('b'); b.textContent = `${icon} ${x.name}（${x.rank}）`; d.appendChild(b); d.appendChild(document.createElement('br')); d.appendChild(document.createTextNode(text)); say.appendChild(d); };
+        line('🔋 いちばん持つ', list[hi], list[hi].hi);
+        if (lo !== hi) line('🪫 いちばん減る', list[lo], list[lo].lo);
+        box.style.display = '';
+    }
+    // ---------- 他の冒険者の証言（FEATURES.voice）：職種ごとに4人が1文ずつ。内部キーは職種の記号（画面には出さない） ----------
+    const VOICE_WHO = [
+        { icon: '🍺', name: '酒場の常連', color: '#fbbf24' }, { icon: '🏛', name: 'ギルド長', color: '#60a5fa' },
+        { icon: '💘', name: '気になる冒険者', color: '#f9a8d4' }, { icon: '🌱', name: '新人冒険者', color: '#86efac' }
+    ];
+    const VOICES = {
+        INTJ: ["あの人の『想定の範囲内です』は、たいてい想定していなかったときに出る。", "作戦は完璧だった。説明が三行しかなく、誰にも伝わっていないことを除けば。", "雑談で固まる姿を見て、なぜか目が離せなくなった。ゴールを探している顔だった。", "質問するたび、三手先の答えが返ってくる。今日の質問は、まだ入口です。"],
+        INTP: ["『ちょっと調べるね』と席を立ってから、三杯目が空になった。", "資料の矛盾を一番に見つけてくれた。見つけた方法の説明は、まだ届いていない。", "返事は遅い。でも届いた文章には、私の話が全部ちゃんと入っていた。", "質問したら、答えと一緒に参考文献が十冊ついてきた。まだ一冊目です。"],
+        ENTJ: ["あの人が来ると、乾杯の前に役割分担が決まる。三分で決まるのが怖い。", "頼もしい。ただ、会議が終わると全員の明日の予定が埋まっている。", "『で、結論は？』と聞かれてドキッとした。でも、答えをちゃんと待ってくれた。", "話し始めて三十秒で『つまり？』が来る。おかげで要点をまとめるのが上手くなった。"],
+        ENTP: ["あの人の『ここだけの話』は、だいたい今思いついた話だ。", "企画書が三案出てきた。全部、前提が違う。", "話が面白くて気づいたら終電。でも約束は忘れていた。", "質問すると、答えの代わりに新しい謎が返ってくる。"],
+        INFJ: ["『大丈夫』の三回目は、たいてい大丈夫じゃない。みんな知っている。", "言っていない事情まで先回りして配慮してくれる。本人の疲れだけ、報告書に載らない。", "私の気持ちを、私より先に言い当てられた。うれしい。少しだけ、怖い。", "悩む前に悩みを当てられた。ありがたいけれど、先輩が一番眠そうです。"],
+        INFP: ["『なんか違う』の理由を聞くと、世界観の話が三十分続く。だいたい面白い。", "提出された企画は美しい。最初の一歩の日付だけが、まだ書かれていない。", "話しているうちに、知らない景色が見えてくる。その景色に、もう少しいたい。", "『それ、なんか違う』と言われたら、半日後に完璧な言葉で教えてもらえます。"],
+        ENFJ: ["全員のグラスを見ている。自分のグラスだけ、ずっと同じ量だ。", "チームの空気が良くなった。本人が一番忙しいことには、誰も気づいていない。", "『みんなはどう思う？』の『みんな』に、ちゃんと私が入っていた。", "困っていると、聞く前に声をかけてくれる。たまには私も、声をかけたいです。"],
+        ENFP: ["『それ、おもしろそう！』の一時間後に、別の『おもしろそう！』が来る。", "企画の火付け役としては最強。消火と片付けの担当は、別に必要です。", "一緒にいると何でもできる気がする。実際にできたかは、別の話。", "最初の説明がすごく楽しい。二週間後、そのプロジェクトの話は出なくなる。"],
+        ISTJ: ["約束の五分前に着いている。遅れた人の理由も、たぶん全部覚えている。", "期限は絶対に守る。予定外の一言が入ると、世界が一度止まる。", "約束を守る人は信頼できる。サプライズの日だけ、少し固まっていた。", "手順書どおりにやったら、一番褒められた。手順書にない質問は、避けましょう。"],
+        ISFJ: ["『私がやっておくから』を聞いた全員が、少し罪悪感を覚える。", "頼りになる。ただ、気づくと誰かの仕事が全部あの人の机にある。", "困る前に助けが来た。お礼を言うと、いつも『大丈夫』と笑う。", "私の仕事を、いつの間にか終わらせてくれていた。ありがたいけれど、勉強にはならなかった。"],
+        ESTJ: ["飲み会の幹事も、気づけば担当者と期限が決まっている。", "荒れた現場を一日で立て直した。雑談の議事録は、さすがに不要です。", "『期限と担当者は？』と聞かれて笑ってしまった。デートの予定も、そうだった。", "怖いけれど、一番わかりやすい。叱られたあとに、解決策も渡される。"],
+        ESFJ: ["頼んでいない幹事を、いつの間にか完璧にこなしている。出欠の返事が早い。", "あの人のおかげで、部署の距離が縮まった。本人は、誰かの不機嫌まで背負っている。", "みんなで集まる日、一番に私に声をかけてくれた。たぶん全員にそうしている。", "知らない人ばかりの会で、さりげなく紹介してくれた。名前も覚えてくれていた。"],
+        ISTP: ["あの人が黙って工具を出すと、たいてい十分後に直っている。説明はない。", "トラブルを無言で解決してくれた。報告は、翌朝の机の上の付箋だけ。", "口数は少ない。でも気づけば、私の壊れたものを全部直してくれていた。", "『見て覚えて』と言われた。本当に一言もなかった。でも、見ていたら覚えられた。"],
+        ISFP: ["注文を決めるまでが長い。決めたあとに、隣の人の皿を見て揺れる。", "提案資料の配色だけ、異様に美しかった。なぜその色かは、本人にも不明。", "『なんとなく』で選ぶ場所が、いつも私の好きな場所だった。", "感性で教えてくれる。『こう、ふわっと』の意味を、一年かけて理解しました。"],
+        ESTP: ["『とりあえずやってみよう』で始めて、本当にどうにかしてしまうのが腹立たしい。", "トラブル現場に最初に走る。説明書を読み終えた頃には、もう片付いている。", "連れ出されて、いつの間にか笑っていた。計画は最初からなかった。", "勢いで教えてくれる。『やれば分かる』は、半分本当で、半分危険です。"],
+        ESFP: ["あの人のいる席は、いつの間にか宴になる。閉店の声だけが聞こえていない。", "歓迎会の盛り上げ役は任せてよい。終電の管理は、別の誰かに任せてよい。", "一緒にいる時間がずっと楽しい。時計を見るのを忘れてしまうくらいに。", "緊張していたのに、気づけば笑っていた。先輩の周りだけ、なぜか空気が軽い。"],
+    };
+    function renderVoice() {
+        const box = document.getElementById('rp-voice'); if (!box) return;
+        const list = VOICES[myCalculatedType];
+        if (!featureOn('report') || !featureOn('voice') || !list) { box.style.display = 'none'; return; }
+        const rows = document.getElementById('rp-voice-rows'); rows.innerHTML = '';
+        VOICE_WHO.forEach((w, i) => {
+            if (!list[i]) return;
+            const b = document.createElement('div'); b.className = 'voice-b'; b.style.setProperty('--vc', w.color);
+            const n = document.createElement('div'); n.className = 'voice-w'; n.textContent = `${w.icon} ${w.name}`;
+            const t = document.createElement('div'); t.className = 'voice-t'; t.textContent = `「${list[i]}」`;
+            b.appendChild(n); b.appendChild(t); rows.appendChild(b);
+        });
+        box.style.display = '';
+    }
     function renderReport() {
         const on = featureOn('report'), g = id => document.getElementById(id);
         g('rp').style.display = on ? '' : 'none'; g('rp-actions').style.display = on ? '' : 'none';
@@ -1826,6 +1926,7 @@
         g('rp-newtitle').textContent = txt('my-newtitle');
         g('rp-more').style.display = 'none'; g('rp-more-btn').textContent = '▼ もっと見る';
         g('rp-manual').style.display = featureOn('manual') ? '' : 'none';
+        renderFuel(); renderVoice();
     }
     function goToCompatWithMyType() {
         if (inviteMode && inviteFrom) {   // 招待から来た人：Aに誘った人、Bに自分
@@ -1887,9 +1988,9 @@
     let nameTimer = 0;
     function scheduleNames() { if (nameTimer) return; nameTimer = requestAnimationFrame(() => { nameTimer = 0; try { styleNames(); } catch (e) {} }); }
     try { new MutationObserver(scheduleNames).observe(document.body, { childList: true, subtree: true, characterData: true }); scheduleNames(); } catch (e) {}
-    const APP_VERSION = "2026-12-17d";   // 画面の下に小さく表示。上書きが反映されたかの確認用
+    const APP_VERSION = "2026-12-17f";   // 画面の下に小さく表示。上書きが反映されたかの確認用
     const TB_CONFIG = {
-        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
+        FEATURES: { dungeon: false, garden: false, persona: false, mission: false, arena: false, party: false, hero2: true, guide: false, report: false, compat2: false, bonus: false, love: false, manual: false, quest: false, matrix: false, gatelove: true, gatelover: true, gatemanual: false, gatematrix: false, hidecode: true, namestyle: true, fuel: false, voice: false },   // hero2（キャラクター新デザイン）は初期ON。元の絵に戻すときは、Config の hero2 を FALSE にする。他の機能は、段階ごとに true にして公開
         SCENES_PER_AXIS: 5,      // ダンジョン診断：1軸の場面数（奇数＝同点が出ない）
         EDGE_MIN_AXES: 3,        // 揺らぎの称号：3対2の軸がこの数以上
         GARDEN_DIFF_PT: 30,      // 庭：今月と先月の傾きの差がこのpt以上の軸だけ「変化」として出す
